@@ -15,7 +15,14 @@ This is an npm-workspaces monorepo with three packages: `packages/shared`, `pack
 - Server only: `npm run dev --workspace=packages/server` (watch mode) / `npm run start --workspace=packages/server` (run built `dist/index.js`).
 - Client only: `npm run dev --workspace=packages/client`.
 
-There is no test suite and no lint/formatter config in this repo currently — don't invent `npm test` or `npm run lint` commands.
+- `npm test` — build `shared` once, then run the full test suite (`vitest run`) across all packages.
+- `npm run test:watch` — same, but in watch mode.
+
+Tests live alongside source as `*.test.ts` (e.g. `packages/server/src/engine/skills.test.ts`) and run under `vitest`, configured at the repo root in `vitest.config.ts` (glob `packages/*/src/**/*.test.ts`, single Node environment for all packages). There is no lint/formatter config in this repo currently — don't invent an `npm run lint` command.
+
+`packages/server`'s production build (`npm run build --workspace=packages/server`) compiles via `tsconfig.build.json`, which extends `tsconfig.json` but excludes `*.test.ts` so tests never ship in `dist`. `npm run typecheck` still uses plain `tsconfig.json` (no exclude), so it continues to typecheck test files too. Keep this split if you touch either config.
+
+Server tests that touch persistence (e.g. `session/auth.test.ts`) run against an isolated `:memory:` SQLite database, not the real dev DB — see the `DB_PATH` override in `persistence/db.ts` and `test.env` in `vitest.config.ts`. Engine tests reach for two other seams the codebase is already built around: the `OutputChannel` interface (fake it with `vi.fn()` methods to assert on command output without any socket) and `Math.random` (mock it with `vi.spyOn` to force specific `skillCheck`/attribute-roll outcomes deterministically). See `engine/commands/movement.test.ts` and `engine/skills.test.ts` for the patterns.
 
 **`shared` is not watched.** If you edit `packages/shared/src/*`, rebuild it manually (`npm run build --workspace=packages/shared`) — `server` and `client` both import the compiled `dist` output, not the source, and `npm run dev` only builds `shared` once at startup.
 
@@ -39,7 +46,7 @@ Real-time multiplayer text-adventure: Express + Socket.IO server, vanilla-TS/Vit
 - `engine/skills.ts` — the shared skill-check primitive (`skillCheck`: d100 roll-under against `attribute*10 + skill`) and learn-by-doing skill improvement (`maybeImproveSkill`), used by movement, search, and say whenever a check gates something.
 - `session/auth.ts` — `authenticate()` combines login and registration: an unknown username is auto-registered (bcrypt-hashed password, fresh character sheet) on first login rather than going through a separate signup flow.
 - `session/connection.ts` — Socket.IO glue: binds a socket to a username for the connection's lifetime, builds the `OutputChannel`, and wires the `login`/`command`/`disconnect` events. Commands are dispatched inside a try/catch so a handler bug doesn't crash the socket.
-- `persistence/db.ts` — SQLite via the built-in `node:sqlite` module (no ORM). Single `accounts` table; character sheet fields (`attributes`, `skills`, `inventory`) are stored as JSON text columns. DB file lives at `packages/server/data/adventure.sqlite` (gitignored, created on startup).
+- `persistence/db.ts` — SQLite via the built-in `node:sqlite` module (no ORM). Single `accounts` table; character sheet fields (`attributes`, `skills`, `inventory`) are stored as JSON text columns. DB file lives at `packages/server/data/adventure.sqlite` (gitignored, created on startup), overridable via `DB_PATH` (the test suite points this at `:memory:`).
 
 **`packages/client`** — no framework; `main.ts` wires DOM forms directly to `ws-client.ts` (a thin `socket.io-client` wrapper) and two view modules: `ui/terminal.ts` (append-only scrollback log) and `ui/sidebar.ts` (room/attributes/skills/inventory panel). The client holds no independent game state — everything shown is derived from the server-pushed `state`/`sheet`/`output`/`event` payloads.
 
@@ -47,3 +54,14 @@ Real-time multiplayer text-adventure: Express + Socket.IO server, vanilla-TS/Vit
 
 - Puzzle-solved state (`unlockedExits`, `foundHiddenItems`) is intentionally **global**, not per-character — once one player unlocks a door or finds a hidden item, it stays that way for everyone. Keep this in mind when touching `puzzles.ts` or `World`.
 - The engine/transport split via `OutputChannel` is deliberate — avoid reaching for `io`/`socket` inside `engine/`.
+
+## Testing expectations
+
+New features, bug fixes, and behavior changes should come with new or updated tests in the same change, not as a follow-up — extend an existing `*.test.ts` file or add a new one next to the code it covers. New rooms/puzzles/commands are the exception: they're data/config changes covered by the existing generic tests (e.g. `engine/commands/movement.test.ts` already exercises locked exits and skill-gated exits generically), so they don't need a dedicated test per room unless they add new *logic*, not just new content.
+
+Reuse the seams already established rather than inventing new test infrastructure:
+- Pure logic (parsing, rolls, checks) — plain unit tests, mock `Math.random` via `vi.spyOn` for deterministic outcomes (see `engine/skills.test.ts`).
+- Command handlers — drive them through `dispatchCommand` with a real `World` and a fake `OutputChannel` (`vi.fn()` per method); never touch Socket.IO in a test (see `engine/commands/movement.test.ts`).
+- Anything touching persistence — relies on the `DB_PATH=:memory:` isolation already wired up in `vitest.config.ts`; don't point tests at the real dev DB (see `session/auth.test.ts`).
+
+Run `npm test` before treating a change as complete, and keep it passing — a red suite blocks the change, not the test.

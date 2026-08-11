@@ -1,11 +1,14 @@
 import {
   CharacterSheet,
   Direction,
+  formatStackLabel,
   ItemDefinition,
+  ItemStack,
   RoomDefinition,
   SheetPayload,
   StatePayload,
 } from "@adventure/shared";
+import { addStack, hasItem, removeStack, stackQuantity } from "./inventory";
 import { ITEMS, LIGHT_ITEM_ID } from "./items";
 import { ROOMS } from "./rooms";
 
@@ -22,13 +25,16 @@ export class World {
   readonly unlockedExits = new Set<string>();
   readonly foundHiddenItems = new Set<string>();
 
-  private itemsByRoom = new Map<string, Set<string>>();
+  private itemsByRoom = new Map<string, ItemStack[]>();
+  /** Keyed by `${roomId}:${itemId}` — present only while a depleted stock is waiting to respawn. */
+  private depletedAt = new Map<string, number>();
 
   constructor() {
     for (const room of ROOMS) this.rooms.set(room.id, room);
     for (const item of ITEMS) this.items.set(item.id, item);
     for (const room of ROOMS) {
-      this.itemsByRoom.set(room.id, new Set(room.startingItems ?? []));
+      const stock = (room.startingItems ?? []).map(({ itemId, quantity }) => ({ itemId, quantity }));
+      this.itemsByRoom.set(room.id, stock);
     }
   }
 
@@ -54,17 +60,56 @@ export class World {
     return undefined;
   }
 
-  itemsInRoom(roomId: string): string[] {
-    return Array.from(this.itemsByRoom.get(roomId) ?? []);
+  private respawnRuleFor(roomId: string, itemId: string) {
+    return this.getRoom(roomId).startingItems?.find((s) => s.itemId === itemId && s.respawnIntervalMs);
   }
 
-  removeItemFromRoom(roomId: string, itemId: string): boolean {
-    return this.itemsByRoom.get(roomId)?.delete(itemId) ?? false;
+  private resolveRespawns(roomId: string): void {
+    for (const rule of this.getRoom(roomId).startingItems ?? []) {
+      if (!rule.respawnIntervalMs) continue;
+      const key = `${roomId}:${rule.itemId}`;
+      const depletedSince = this.depletedAt.get(key);
+      if (depletedSince === undefined) continue;
+      if (Date.now() - depletedSince < rule.respawnIntervalMs) continue;
+
+      const stock = this.itemsByRoom.get(roomId) ?? [];
+      const current = stock.find((s) => s.itemId === rule.itemId);
+      if (current) current.quantity = rule.quantity;
+      else stock.push({ itemId: rule.itemId, quantity: rule.quantity });
+      this.itemsByRoom.set(roomId, stock);
+      this.depletedAt.delete(key);
+    }
   }
 
-  addItemToRoom(roomId: string, itemId: string): void {
-    if (!this.itemsByRoom.has(roomId)) this.itemsByRoom.set(roomId, new Set());
-    this.itemsByRoom.get(roomId)!.add(itemId);
+  itemsInRoom(roomId: string): ItemStack[] {
+    this.resolveRespawns(roomId);
+    return (this.itemsByRoom.get(roomId) ?? []).map((s) => ({ ...s }));
+  }
+
+  removeItemFromRoom(roomId: string, itemId: string, quantity: number): number {
+    this.resolveRespawns(roomId);
+    const stock = this.itemsByRoom.get(roomId) ?? [];
+    const removed = removeStack(stock, itemId, quantity);
+
+    const rule = this.respawnRuleFor(roomId, itemId);
+    if (rule) {
+      const key = `${roomId}:${itemId}`;
+      if (stackQuantity(stock, itemId) < rule.quantity && !this.depletedAt.has(key)) {
+        this.depletedAt.set(key, Date.now());
+      }
+    }
+    return removed;
+  }
+
+  addItemToRoom(roomId: string, itemId: string, quantity: number): void {
+    if (!this.itemsByRoom.has(roomId)) this.itemsByRoom.set(roomId, []);
+    const stock = this.itemsByRoom.get(roomId)!;
+    addStack(stock, itemId, quantity);
+
+    const rule = this.respawnRuleFor(roomId, itemId);
+    if (rule && stackQuantity(stock, itemId) >= rule.quantity) {
+      this.depletedAt.delete(`${roomId}:${itemId}`);
+    }
   }
 
   getSession(username: string): PlayerSession {
@@ -84,14 +129,21 @@ export class World {
   }
 
   hasLight(username: string): boolean {
-    return this.getSession(username).sheet.inventory.includes(LIGHT_ITEM_ID);
+    return hasItem(this.getSession(username).sheet.inventory, LIGHT_ITEM_ID);
+  }
+
+  private toSummaries(stacks: ItemStack[]): { id: string; name: string; quantity: number; label: string }[] {
+    return stacks.map(({ itemId, quantity }) => {
+      const item = this.getItem(itemId);
+      return { id: itemId, name: item.name, quantity, label: formatStackLabel(item, quantity) };
+    });
   }
 
   buildStateFor(username: string): StatePayload {
     const session = this.getSession(username);
     const room = this.getRoom(session.sheet.location);
     const isDark = !!room.dark && !this.hasLight(username);
-    const itemIds = isDark ? [] : this.itemsInRoom(room.id);
+    const stock = isDark ? [] : this.itemsInRoom(room.id);
 
     return {
       room: {
@@ -103,7 +155,7 @@ export class World {
         exits: Object.keys(room.exits) as Direction[],
         dark: isDark,
       },
-      itemsHere: itemIds.map((id) => ({ id, name: this.getItem(id).name })),
+      itemsHere: this.toSummaries(stock),
       playersHere: this.playersInRoom(room.id, username),
     };
   }
@@ -113,7 +165,7 @@ export class World {
     return {
       attributes: { ...sheet.attributes },
       skills: { ...sheet.skills },
-      inventory: sheet.inventory.map((id) => ({ id, name: this.getItem(id).name })),
+      inventory: this.toSummaries(sheet.inventory),
     };
   }
 }

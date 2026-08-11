@@ -33,7 +33,7 @@ const changePasswordIngameError = document.getElementById("change-password-ingam
 function describeRoom(state: StatePayload): string {
   const lines = [state.room.name, state.room.description];
   if (state.itemsHere.length > 0) {
-    lines.push(`You see: ${state.itemsHere.map((item) => item.name).join(", ")}.`);
+    lines.push(`You see: ${state.itemsHere.map((item) => item.label).join(", ")}.`);
   }
   if (state.playersHere.length > 0) {
     lines.push(`Also here: ${state.playersHere.join(", ")}.`);

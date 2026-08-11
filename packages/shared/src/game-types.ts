@@ -32,6 +32,20 @@ export interface ItemDefinition {
   portable: boolean;
   /** Optional short text appended to a room description when the item is present there. */
   roomNote?: string;
+  /** How quantities of this item are counted. Defaults to "count" when omitted. */
+  unit?: "count" | "weight";
+  /** Freeform label used when unit is "weight", e.g. "oz", "lbs". */
+  unitLabel?: string;
+}
+
+export interface ItemStack {
+  itemId: string;
+  quantity: number;
+}
+
+export interface RoomItemStock extends ItemStack {
+  /** If set, this stock tops back up to `quantity` this many ms after being depleted below it. */
+  respawnIntervalMs?: number;
 }
 
 export interface RoomDefinition {
@@ -40,13 +54,21 @@ export interface RoomDefinition {
   description: string;
   exits: Partial<Record<Direction, string>>;
   dark?: boolean;
-  /** Item ids initially placed in this room. */
-  startingItems?: string[];
+  /** Item stock initially placed in this room. */
+  startingItems?: RoomItemStock[];
 }
 
 export interface ItemSummary {
   id: string;
   name: string;
+  quantity: number;
+  /** Fully formatted display text, e.g. "3x rusty knife" or "12 oz of gold dust". */
+  label: string;
+}
+
+export function formatStackLabel(item: ItemDefinition, quantity: number): string {
+  if (item.unit === "weight") return `${quantity} ${item.unitLabel ?? "units"} of ${item.name}`;
+  return quantity === 1 ? item.name : `${quantity}x ${item.name}`;
 }
 
 export interface RoomView {
@@ -61,6 +83,6 @@ export interface CharacterSheet {
   username: string;
   attributes: Attributes;
   skills: Skills;
-  inventory: string[];
+  inventory: ItemStack[];
   location: string;
 }

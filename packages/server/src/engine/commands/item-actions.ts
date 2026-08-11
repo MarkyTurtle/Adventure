@@ -1,4 +1,27 @@
+import { formatStackLabel, ItemDefinition } from "@adventure/shared";
+import { addStack, removeStack, stackQuantity } from "../inventory";
 import { CommandContext } from "./types";
+
+interface ParsedQuantity {
+  /** Requested amount, or "all" to mean "as much as is available". */
+  quantity: number | "all";
+  name: string;
+}
+
+/** "the brass lantern" for a single item, "3x rusty knife" / "12 oz of gold dust" otherwise. */
+function describeStack(item: ItemDefinition, quantity: number): string {
+  const label = formatStackLabel(item, quantity);
+  return quantity === 1 && item.unit !== "weight" ? `the ${label}` : label;
+}
+
+function parseQuantity(args: string): ParsedQuantity | null {
+  const match = args.match(/^(\d+|all)\s+(.+)$/);
+  if (!match) return { quantity: 1, name: args };
+  if (match[1] === "all") return { quantity: "all", name: match[2] };
+  const quantity = parseInt(match[1], 10);
+  if (quantity <= 0) return null;
+  return { quantity, name: match[2] };
+}
 
 export function handleTake(ctx: CommandContext): void {
   const { world, username, args, channel } = ctx;
@@ -6,6 +29,12 @@ export function handleTake(ctx: CommandContext): void {
     channel.output(username, "Take what?");
     return;
   }
+  const parsed = parseQuantity(args);
+  if (!parsed) {
+    channel.output(username, "Take how many?");
+    return;
+  }
+
   const session = world.getSession(username);
   const roomId = session.sheet.location;
 
@@ -14,9 +43,10 @@ export function handleTake(ctx: CommandContext): void {
     return;
   }
 
-  const itemId = world.findItemIdByName(args);
-  if (!itemId || !world.itemsInRoom(roomId).includes(itemId)) {
-    channel.output(username, `You don't see a ${args} here.`);
+  const itemId = world.findItemIdByName(parsed.name);
+  const available = itemId ? stackQuantity(world.itemsInRoom(roomId), itemId) : 0;
+  if (!itemId || available === 0) {
+    channel.output(username, `You don't see a ${parsed.name} here.`);
     return;
   }
 
@@ -26,10 +56,12 @@ export function handleTake(ctx: CommandContext): void {
     return;
   }
 
-  world.removeItemFromRoom(roomId, itemId);
-  session.sheet.inventory.push(itemId);
-  channel.output(username, `You take the ${item.name}.`);
-  channel.broadcast(roomId, `${username} picks up the ${item.name}.`, username);
+  const requested = parsed.quantity === "all" ? available : Math.min(parsed.quantity, available);
+  world.removeItemFromRoom(roomId, itemId, requested);
+  addStack(session.sheet.inventory, itemId, requested);
+
+  channel.output(username, `You take ${describeStack(item, requested)}.`);
+  channel.broadcast(roomId, `${username} picks up ${describeStack(item, requested)}.`, username);
   channel.sendState(username);
   channel.sendSheet(username);
 }
@@ -40,20 +72,29 @@ export function handleDrop(ctx: CommandContext): void {
     channel.output(username, "Drop what?");
     return;
   }
+  const parsed = parseQuantity(args);
+  if (!parsed) {
+    channel.output(username, "Drop how many?");
+    return;
+  }
+
   const session = world.getSession(username);
   const roomId = session.sheet.location;
 
-  const itemId = world.findItemIdByName(args);
-  if (!itemId || !session.sheet.inventory.includes(itemId)) {
-    channel.output(username, `You aren't carrying a ${args}.`);
+  const itemId = world.findItemIdByName(parsed.name);
+  const carried = itemId ? stackQuantity(session.sheet.inventory, itemId) : 0;
+  if (!itemId || carried === 0) {
+    channel.output(username, `You aren't carrying a ${parsed.name}.`);
     return;
   }
 
   const item = world.getItem(itemId);
-  session.sheet.inventory = session.sheet.inventory.filter((id) => id !== itemId);
-  world.addItemToRoom(roomId, itemId);
-  channel.output(username, `You drop the ${item.name}.`);
-  channel.broadcast(roomId, `${username} drops the ${item.name}.`, username);
+  const requested = parsed.quantity === "all" ? carried : Math.min(parsed.quantity, carried);
+  removeStack(session.sheet.inventory, itemId, requested);
+  world.addItemToRoom(roomId, itemId, requested);
+
+  channel.output(username, `You drop ${describeStack(item, requested)}.`);
+  channel.broadcast(roomId, `${username} drops ${describeStack(item, requested)}.`, username);
   channel.sendState(username);
   channel.sendSheet(username);
 }

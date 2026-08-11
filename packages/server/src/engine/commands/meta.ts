@@ -1,3 +1,4 @@
+import { formatStackLabel } from "@adventure/shared";
 import { CommandContext } from "./types";
 
 export function handleInventory(ctx: CommandContext): void {
@@ -7,8 +8,8 @@ export function handleInventory(ctx: CommandContext): void {
     channel.output(username, "You aren't carrying anything.");
     return;
   }
-  const names = sheet.inventory.map((id) => world.getItem(id).name);
-  channel.output(username, `You are carrying: ${names.join(", ")}.`);
+  const labels = sheet.inventory.map(({ itemId, quantity }) => formatStackLabel(world.getItem(itemId), quantity));
+  channel.output(username, `You are carrying: ${labels.join(", ")}.`);
 }
 
 export function handleSheet(ctx: CommandContext): void {
@@ -24,7 +25,7 @@ export function handleWho(ctx: CommandContext): void {
 const HELP_TEXT = [
   "Movement: north/n, south/s, east/e, west/w, up/u, down/d, in, out (or 'go <direction>')",
   "look - describe your surroundings again",
-  "take <item> / drop <item>",
+  "take <item> / drop <item> - or 'take 3 <item>' / 'take all <item>' for a specific amount",
   "inventory / i - list what you're carrying",
   "sheet / stats - show your attributes and skills",
   "search - look for anything hidden in the room",

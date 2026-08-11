@@ -16,7 +16,7 @@ export const ROOMS: RoomDefinition[] = [
     name: "Old Ranger Cabin",
     description: "A one-room cabin, long abandoned. A workbench along one wall still holds a few tools.",
     exits: { south: "clearing" },
-    startingItems: ["lantern"],
+    startingItems: [{ itemId: "lantern", quantity: 1 }],
   },
   {
     id: "sinkhole",
@@ -29,7 +29,7 @@ export const ROOMS: RoomDefinition[] = [
     name: "Debris-Choked Passage",
     description: "A low passage half-blocked by fallen rock. Something metallic glints among the debris.",
     exits: { up: "sinkhole", north: "winding_passage" },
-    startingItems: ["rusty_knife"],
+    startingItems: [{ itemId: "rusty_knife", quantity: 1, respawnIntervalMs: 5 * 60_000 }],
   },
   {
     id: "winding_passage",
@@ -52,7 +52,7 @@ export const ROOMS: RoomDefinition[] = [
     description: "A cold underground stream cuts across the passage here. Something glints in the shallows.",
     exits: { up: "tight_crack", west: "stream_ford" },
     dark: true,
-    startingItems: ["silver_coin"],
+    startingItems: [{ itemId: "silver_coin", quantity: 1, respawnIntervalMs: 3 * 60_000 }],
   },
   {
     id: "stream_ford",
@@ -66,7 +66,7 @@ export const ROOMS: RoomDefinition[] = [
     name: "Crystal Grotto",
     description: "A small grotto lined with pale crystal. It's the kind of place you'd remember forever.",
     exits: { south: "stream_ford" },
-    startingItems: ["quartz_geode"],
+    startingItems: [{ itemId: "quartz_geode", quantity: 1 }],
   },
   {
     id: "dusty_hall",
@@ -87,7 +87,7 @@ export const ROOMS: RoomDefinition[] = [
     name: "High Gallery",
     description: "A gallery overlooking the hall below. Old bones are scattered in an alcove to the north.",
     exits: { down: "cliff_ledge", north: "bone_room" },
-    startingItems: ["gold_locket"],
+    startingItems: [{ itemId: "gold_locket", quantity: 1 }],
   },
   {
     id: "bone_room",
@@ -127,13 +127,13 @@ export const ROOMS: RoomDefinition[] = [
     name: "Treasure Vault",
     description: "A small vault, untouched for who knows how long. Something golden catches the light.",
     exits: { west: "locked_door_area" },
-    startingItems: ["golden_idol"],
+    startingItems: [{ itemId: "golden_idol", quantity: 1 }],
   },
   {
     id: "secret_vault",
     name: "Secret Vault",
     description: "A hidden chamber that shouldn't exist. The walls hum faintly.",
     exits: {},
-    startingItems: ["ancient_amulet"],
+    startingItems: [{ itemId: "ancient_amulet", quantity: 1 }],
   },
 ];

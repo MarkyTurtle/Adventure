@@ -1,4 +1,5 @@
 import { Direction, DIRECTIONS, DIRECTION_ABBREVIATIONS } from "@adventure/shared";
+import { hasItem } from "../inventory";
 import { EXIT_GATES, LOCKED_EXITS } from "../puzzles";
 import { maybeImproveSkill, skillCheck } from "../skills";
 import { CommandContext } from "./types";
@@ -24,7 +25,7 @@ export function handleMove(ctx: CommandContext, direction: Direction): void {
 
   const lock = LOCKED_EXITS[exitKey];
   if (lock && !world.unlockedExits.has(exitKey)) {
-    if (session.sheet.inventory.includes(lock.requiredItemId)) {
+    if (hasItem(session.sheet.inventory, lock.requiredItemId)) {
       world.unlockedExits.add(exitKey);
       channel.output(username, lock.unlockedText);
       channel.broadcast(fromRoomId, `${username} unlocks the way ${direction}.`, username);

@@ -3,10 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { CharacterSheet } from "@adventure/shared";
 
+// DB_PATH overrides the on-disk location — used by the test suite to point at an isolated
+// ":memory:" database instead of the real dev database (see vitest.config.ts).
 const DATA_DIR = path.join(__dirname, "..", "..", "data");
-fs.mkdirSync(DATA_DIR, { recursive: true });
+const dbPath = process.env.DB_PATH ?? path.join(DATA_DIR, "adventure.sqlite");
+if (!process.env.DB_PATH) fs.mkdirSync(DATA_DIR, { recursive: true });
 
-const db = new DatabaseSync(path.join(DATA_DIR, "adventure.sqlite"));
+const db = new DatabaseSync(dbPath);
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS accounts (

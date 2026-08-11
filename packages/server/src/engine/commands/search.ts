@@ -31,7 +31,7 @@ export function handleSearch(ctx: CommandContext): void {
 
   if (succeeded) {
     world.foundHiddenItems.add(searchable.itemId);
-    world.addItemToRoom(roomId, searchable.itemId);
+    world.addItemToRoom(roomId, searchable.itemId, 1);
     channel.broadcast(roomId, `${username} finds something.`, username);
     channel.sendState(username);
   }

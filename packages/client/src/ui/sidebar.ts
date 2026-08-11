@@ -30,7 +30,7 @@ export function renderSheet(sheet: SheetPayload): void {
   inventoryList.innerHTML = "";
   for (const item of sheet.inventory) {
     const li = document.createElement("li");
-    li.textContent = item.name;
+    li.textContent = item.label;
     inventoryList.appendChild(li);
   }
 }
