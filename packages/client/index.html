@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Adventure</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="login-screen" class="screen">
+      <form id="login-form" class="auth-form">
+        <h1>Adventure</h1>
+        <p class="tagline">A cave. Some friends. Whatever you make of it.</p>
+        <label>
+          Username
+          <input id="username" name="username" autocomplete="username" required minlength="3" />
+        </label>
+        <label>
+          Password
+          <input id="password" name="password" type="password" autocomplete="current-password" required minlength="4" />
+        </label>
+        <button type="submit">Enter the cave</button>
+        <button id="force-login-button" type="button" class="secondary hidden">
+          Log out other session &amp; continue
+        </button>
+        <p id="login-error" class="error" role="alert"></p>
+        <p class="hint">New name? An account is created automatically on first login.</p>
+        <p class="hint"><a href="#" id="show-change-password">Change password</a></p>
+      </form>
+
+      <form id="change-password-form" class="auth-form hidden">
+        <h1>Change Password</h1>
+        <label>
+          Username
+          <input id="cp-username" name="cp-username" autocomplete="username" required minlength="3" />
+        </label>
+        <label>
+          Current password
+          <input id="cp-current-password" type="password" autocomplete="current-password" required minlength="4" />
+        </label>
+        <label>
+          New password
+          <input id="cp-new-password" type="password" autocomplete="new-password" required minlength="4" />
+        </label>
+        <button type="submit">Change password</button>
+        <button id="cancel-change-password" type="button" class="secondary">Back to login</button>
+        <p id="change-password-error" class="error" role="alert"></p>
+        <p id="change-password-success" class="success" role="status"></p>
+      </form>
+    </div>
+
+    <div id="game-screen" class="screen hidden">
+      <main id="terminal">
+        <div id="output"></div>
+        <form id="command-form">
+          <span class="prompt">&gt;</span>
+          <input id="command-input" autocomplete="off" autofocus />
+          <button type="submit">Send</button>
+        </form>
+      </main>
+      <aside id="sidebar">
+        <div id="account-controls">
+          <button id="logout-button" type="button">Logout</button>
+          <button id="show-change-password-ingame" type="button">Change Password</button>
+        </div>
+        <form id="change-password-ingame-form" class="hidden">
+          <label>
+            Current password
+            <input id="cp2-current-password" type="password" autocomplete="current-password" required minlength="4" />
+          </label>
+          <label>
+            New password
+            <input id="cp2-new-password" type="password" autocomplete="new-password" required minlength="4" />
+          </label>
+          <div class="form-row">
+            <button type="submit">Update</button>
+            <button id="cancel-change-password-ingame" type="button">Cancel</button>
+          </div>
+          <p id="change-password-ingame-error" class="error" role="alert"></p>
+        </form>
+        <section>
+          <h2 id="room-name">—</h2>
+          <p id="players-here"></p>
+        </section>
+        <section>
+          <h3>Attributes</h3>
+          <dl id="attributes"></dl>
+        </section>
+        <section>
+          <h3>Skills</h3>
+          <dl id="skills"></dl>
+        </section>
+        <section>
+          <h3>Inventory</h3>
+          <ul id="inventory"></ul>
+        </section>
+      </aside>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

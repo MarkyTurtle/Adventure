@@ -1,0 +1,54 @@
+import { Direction, DIRECTIONS, DIRECTION_ABBREVIATIONS } from "@adventure/shared";
+import { EXIT_GATES, LOCKED_EXITS } from "../puzzles";
+import { maybeImproveSkill, skillCheck } from "../skills";
+import { CommandContext } from "./types";
+
+export function resolveDirection(word: string): Direction | undefined {
+  if ((DIRECTIONS as string[]).includes(word)) return word as Direction;
+  return DIRECTION_ABBREVIATIONS[word];
+}
+
+export function handleMove(ctx: CommandContext, direction: Direction): void {
+  const { world, username, channel } = ctx;
+  const session = world.getSession(username);
+  const fromRoomId = session.sheet.location;
+  const room = world.getRoom(fromRoomId);
+  const destinationId = room.exits[direction];
+
+  if (!destinationId) {
+    channel.output(username, `You can't go ${direction} from here.`);
+    return;
+  }
+
+  const exitKey = `${fromRoomId}:${direction}`;
+
+  const lock = LOCKED_EXITS[exitKey];
+  if (lock && !world.unlockedExits.has(exitKey)) {
+    if (session.sheet.inventory.includes(lock.requiredItemId)) {
+      world.unlockedExits.add(exitKey);
+      channel.output(username, lock.unlockedText);
+      channel.broadcast(fromRoomId, `${username} unlocks the way ${direction}.`, username);
+    } else {
+      channel.output(username, lock.lockedText);
+      return;
+    }
+  }
+
+  const gate = EXIT_GATES[exitKey];
+  if (gate) {
+    const succeeded = skillCheck(session.sheet.attributes[gate.attribute], session.sheet.skills[gate.skill]);
+    const improved = maybeImproveSkill(session.sheet.skills, gate.skill, succeeded);
+    channel.output(username, succeeded ? gate.successText : gate.failText);
+    if (improved) {
+      channel.output(username, `(Your ${gate.skill} improves to ${session.sheet.skills[gate.skill]}.)`);
+      channel.sendSheet(username);
+    }
+    if (!succeeded) return;
+  }
+
+  session.sheet.location = destinationId;
+  channel.broadcast(fromRoomId, `${username} leaves to the ${direction}.`, username);
+  channel.moveRoom(username, fromRoomId, destinationId);
+  channel.broadcast(destinationId, `${username} arrives.`, username);
+  channel.sendState(username);
+}
