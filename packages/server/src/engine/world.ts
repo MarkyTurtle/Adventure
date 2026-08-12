@@ -10,7 +10,9 @@ import {
 } from "@adventure/shared";
 import { addStack, hasItem, removeStack, stackQuantity } from "./inventory";
 import { ITEMS, LIGHT_ITEM_ID } from "./items";
+import { LOCKED_EXITS } from "./puzzles";
 import { ROOMS } from "./rooms";
+import { effectiveAttributes } from "./statusEffects";
 
 export interface PlayerSession {
   sheet: CharacterSheet;
@@ -139,6 +141,18 @@ export class World {
     });
   }
 
+  /** Base room description plus any locked/unlocked exit notes for the room's current state. */
+  private describeRoom(room: RoomDefinition): string {
+    let description = room.description;
+    for (const direction of Object.keys(room.exits) as Direction[]) {
+      const lock = LOCKED_EXITS[`${room.id}:${direction}`];
+      if (!lock) continue;
+      const note = this.unlockedExits.has(`${room.id}:${direction}`) ? lock.openRoomNote : lock.lockedRoomNote;
+      description += ` ${note}`;
+    }
+    return description;
+  }
+
   buildStateFor(username: string): StatePayload {
     const session = this.getSession(username);
     const room = this.getRoom(session.sheet.location);
@@ -151,7 +165,7 @@ export class World {
         name: room.name,
         description: isDark
           ? "It is pitch dark here. You can't make out anything without a light."
-          : room.description,
+          : this.describeRoom(room),
         exits: Object.keys(room.exits) as Direction[],
         dark: isDark,
       },
@@ -163,9 +177,12 @@ export class World {
   buildSheetFor(username: string): SheetPayload {
     const sheet = this.getSession(username).sheet;
     return {
-      attributes: { ...sheet.attributes },
+      attributes: effectiveAttributes(sheet), // also prunes expired status effects as a side effect
       skills: { ...sheet.skills },
       inventory: this.toSummaries(sheet.inventory),
+      health: sheet.health,
+      maxHealth: sheet.maxHealth,
+      statusEffects: sheet.statusEffects.map((effect) => ({ ...effect })),
     };
   }
 }

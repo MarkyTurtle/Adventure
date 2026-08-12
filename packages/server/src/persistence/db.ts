@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { CharacterSheet } from "@adventure/shared";
+import { fillMissingStats } from "../engine/character";
 
 // DB_PATH overrides the on-disk location — used by the test suite to point at an isolated
 // ":memory:" database instead of the real dev database (see vitest.config.ts).
@@ -11,6 +12,8 @@ if (!process.env.DB_PATH) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const db = new DatabaseSync(dbPath);
 
+const DEFAULT_HEALTH = 80;
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS accounts (
     username TEXT PRIMARY KEY,
@@ -19,14 +22,27 @@ db.exec(`
     skills TEXT NOT NULL,
     inventory TEXT NOT NULL,
     location TEXT NOT NULL,
-    is_admin INTEGER NOT NULL DEFAULT 0
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    health INTEGER NOT NULL DEFAULT ${DEFAULT_HEALTH},
+    max_health INTEGER NOT NULL DEFAULT ${DEFAULT_HEALTH},
+    status_effects TEXT NOT NULL DEFAULT '[]'
   )
 `);
 
-// Migrate databases created before is_admin existed.
+// Migrate databases created before these columns existed.
 const accountColumns = db.prepare("PRAGMA table_info(accounts)").all() as { name: string }[];
-if (!accountColumns.some((c) => c.name === "is_admin")) {
+const hasColumn = (name: string) => accountColumns.some((c) => c.name === name);
+if (!hasColumn("is_admin")) {
   db.exec("ALTER TABLE accounts ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0");
+}
+if (!hasColumn("health")) {
+  db.exec(`ALTER TABLE accounts ADD COLUMN health INTEGER NOT NULL DEFAULT ${DEFAULT_HEALTH}`);
+}
+if (!hasColumn("max_health")) {
+  db.exec(`ALTER TABLE accounts ADD COLUMN max_health INTEGER NOT NULL DEFAULT ${DEFAULT_HEALTH}`);
+}
+if (!hasColumn("status_effects")) {
+  db.exec(`ALTER TABLE accounts ADD COLUMN status_effects TEXT NOT NULL DEFAULT '[]'`);
 }
 
 interface AccountRow {
@@ -37,6 +53,9 @@ interface AccountRow {
   inventory: string;
   location: string;
   is_admin: number;
+  health: number;
+  max_health: number;
+  status_effects: string;
 }
 
 export interface Account {
@@ -47,15 +66,21 @@ export interface Account {
 }
 
 function rowToAccount(row: AccountRow): Account {
+  // Backfills any attribute/skill added after this row was originally saved — see
+  // fillMissingStats for why that's needed rather than trusting the JSON as-is.
+  const { attributes, skills } = fillMissingStats(JSON.parse(row.attributes), JSON.parse(row.skills));
   return {
     username: row.username,
     passwordHash: row.password_hash,
     sheet: {
       username: row.username,
-      attributes: JSON.parse(row.attributes),
-      skills: JSON.parse(row.skills),
+      attributes,
+      skills,
       inventory: JSON.parse(row.inventory),
       location: row.location,
+      health: row.health,
+      maxHealth: row.max_health,
+      statusEffects: JSON.parse(row.status_effects),
     },
     isAdmin: !!row.is_admin,
   };
@@ -75,8 +100,9 @@ export function createAccount(
   isAdmin = false,
 ): void {
   db.prepare(
-    `INSERT INTO accounts (username, password_hash, attributes, skills, inventory, location, is_admin)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO accounts
+       (username, password_hash, attributes, skills, inventory, location, is_admin, health, max_health, status_effects)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     username,
     passwordHash,
@@ -85,6 +111,9 @@ export function createAccount(
     JSON.stringify(sheet.inventory),
     sheet.location,
     isAdmin ? 1 : 0,
+    sheet.health,
+    sheet.maxHealth,
+    JSON.stringify(sheet.statusEffects),
   );
 }
 
@@ -98,12 +127,17 @@ export function setPasswordHash(username: string, passwordHash: string): void {
 
 export function saveCharacter(sheet: CharacterSheet): void {
   db.prepare(
-    `UPDATE accounts SET attributes = ?, skills = ?, inventory = ?, location = ? WHERE username = ?`,
+    `UPDATE accounts
+     SET attributes = ?, skills = ?, inventory = ?, location = ?, health = ?, max_health = ?, status_effects = ?
+     WHERE username = ?`,
   ).run(
     JSON.stringify(sheet.attributes),
     JSON.stringify(sheet.skills),
     JSON.stringify(sheet.inventory),
     sheet.location,
+    sheet.health,
+    sheet.maxHealth,
+    JSON.stringify(sheet.statusEffects),
     sheet.username,
   );
 }

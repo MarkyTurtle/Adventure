@@ -1,14 +1,76 @@
-export type AttributeName = "strength" | "perception" | "luck" | "wits";
+export type AttributeName =
+  | "strength"
+  | "perception"
+  | "luck"
+  | "wits"
+  | "armour"
+  | "agility"
+  | "constitution"
+  | "charisma"
+  | "intelligence";
 
-export type SkillName = "climbing" | "spelunking" | "searching" | "magicWords";
+export type SkillName =
+  | "climbing"
+  | "spelunking"
+  | "searching"
+  | "magicWords"
+  | "healing"
+  | "defense"
+  | "attack"
+  | "magic"
+  | "theft";
 
 export type Attributes = Record<AttributeName, number>;
 
 export type Skills = Record<SkillName, number>;
 
-export const ATTRIBUTE_NAMES: AttributeName[] = ["strength", "perception", "luck", "wits"];
+export const ATTRIBUTE_NAMES: AttributeName[] = [
+  "strength",
+  "perception",
+  "luck",
+  "wits",
+  "armour",
+  "agility",
+  "constitution",
+  "charisma",
+  "intelligence",
+];
 
-export const SKILL_NAMES: SkillName[] = ["climbing", "spelunking", "searching", "magicWords"];
+/** Ordered thresholds mapping a numeric attribute value to a human-readable proficiency band.
+ * Base rolls land in the 3-8 range (see `character.ts`), which spans Novice through
+ * Journeyman here — Expert/Master/Legend are headroom for temporary buffs (status effects
+ * can push an attribute above its rolled value) rather than something a fresh character
+ * starts with. */
+const ATTRIBUTE_BAND_THRESHOLDS: [min: number, label: string][] = [
+  [0, "Novice"],
+  [4, "Apprentice"],
+  [6, "Competent"],
+  [8, "Journeyman"],
+  [10, "Expert"],
+  [12, "Master"],
+  [14, "Legend"],
+];
+
+export function attributeBand(value: number): string {
+  let label = ATTRIBUTE_BAND_THRESHOLDS[0][1];
+  for (const [min, bandLabel] of ATTRIBUTE_BAND_THRESHOLDS) {
+    if (value < min) break;
+    label = bandLabel;
+  }
+  return label;
+}
+
+export const SKILL_NAMES: SkillName[] = [
+  "climbing",
+  "spelunking",
+  "searching",
+  "magicWords",
+  "healing",
+  "defense",
+  "attack",
+  "magic",
+  "theft",
+];
 
 export type Direction = "north" | "south" | "east" | "west" | "up" | "down" | "in" | "out";
 
@@ -36,6 +98,19 @@ export interface ItemDefinition {
   unit?: "count" | "weight";
   /** Freeform label used when unit is "weight", e.g. "oz", "lbs". */
   unitLabel?: string;
+  /** Relative worth, roughly 1-100. Used e.g. to gate what a theft attempt notices on another
+   * player — pricier items require more perception/skill to spot. Defaults to 0 (always noticed)
+   * when omitted. */
+  value?: number;
+  /** Triggers whenever this item enters a player's inventory (take/steal/plant): a temporary
+   * attribute modifier — positive amount is a boon, negative is a curse. */
+  onPickupEffect?: {
+    attribute: AttributeName;
+    amount: number;
+    durationMs: number;
+    /** Shown in the status-effect list; defaults to the item's name. */
+    label?: string;
+  };
 }
 
 export interface ItemStack {
@@ -79,10 +154,23 @@ export interface RoomView {
   dark: boolean;
 }
 
+/** A temporary attribute modifier — positive amount is a buff, negative is a curse/wound.
+ * Expires on its own (checked lazily wherever effects are read) rather than being ticked down. */
+export interface StatusEffect {
+  id: string;
+  attribute: AttributeName;
+  amount: number;
+  expiresAt: number;
+  label: string;
+}
+
 export interface CharacterSheet {
   username: string;
   attributes: Attributes;
   skills: Skills;
   inventory: ItemStack[];
   location: string;
+  health: number;
+  maxHealth: number;
+  statusEffects: StatusEffect[];
 }

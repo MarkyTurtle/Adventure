@@ -7,7 +7,11 @@ authoritative reference; this page explains how the pieces fit together.
 ## Connection lifecycle
 
 1. Client calls `connect()` (`packages/client/src/ws-client.ts`), which opens the Socket.IO connection
-   with `autoConnect: true`. This happens once, lazily, the first time it's needed.
+   with `autoConnect: true`. `main.ts` calls this eagerly as soon as the login screen's module loads
+   (not lazily on first login attempt), so the handshake happens while the player is still typing
+   credentials rather than stacking in front of the first room description. `connect()` is idempotent —
+   later callers (`login`, `changePassword`, post-logout reconnect) get the same socket, reconnecting it
+   if needed.
 2. Client emits `login` with `{ username, password }` and an acknowledgement callback.
 3. Server's `session/connection.ts` handler calls `authenticate()` (see [persistence.md](persistence.md)).
    - On failure, the callback resolves `{ ok: false, message }` and the socket is not yet bound to a
@@ -27,8 +31,9 @@ authoritative reference; this page explains how the pieces fit together.
 
 | Event | Payload | Notes |
 |---|---|---|
-| `login` | `{ username, password }`, ack `(result: LoginResult) => void` | Registers on first use of a username, authenticates on subsequent ones. |
-| `command` | raw string | Free-text command line, e.g. `"take lantern"`, `"north"`, `"say echo"`. |
+| `login` | `LoginPayload` (`{ username, password, force? }`), ack `(result: LoginResult) => void` | Registers on first use of a username, authenticates on subsequent ones. `force: true` kicks any existing session for that account instead of rejecting the login. |
+| `command` | raw string | Free-text command line, e.g. `"take lantern"`, `"north"`, `"attack goblin"`, `"say echo"`. |
+| `changePassword` | `ChangePasswordPayload` (`{ username, currentPassword, newPassword }`), ack `(result: ChangePasswordResult) => void` | `username` is only used pre-login; an already-authenticated connection always changes its own account regardless of what's sent. |
 
 ## Events: server → client (`ServerToClientEvents`)
 
@@ -48,16 +53,22 @@ snapshot, so the client can render it directly without merging.
 ```ts
 interface StatePayload {
   room: RoomView;        // { id, name, description, exits, dark }
-  itemsHere: ItemSummary[]; // [{ id, name }]
+  itemsHere: ItemSummary[]; // [{ id, name, quantity, label }]
   playersHere: string[]; // usernames, excluding the recipient
 }
 
 interface SheetPayload {
-  attributes: Attributes;  // { strength, perception, luck, wits }
-  skills: Skills;           // { climbing, spelunking, searching, magicWords }
+  attributes: Attributes;  // effective values (base roll + active status effects) — see architecture.md
+  skills: Skills;
   inventory: ItemSummary[];
+  health: number;
+  maxHealth: number;
+  statusEffects: StatusEffect[]; // active temporary attribute modifiers, with label/expiry
 }
 ```
+
+See `ATTRIBUTE_NAMES`/`SKILL_NAMES` in `packages/shared/src/game-types.ts` for the full field lists —
+nine attributes, nine skills — rather than relying on this doc staying in sync with them.
 
 Note `StatePayload.room.description` is already dark-adjusted server-side (it becomes a fixed "pitch
 dark" string, and `itemsHere` is emptied, when the room is dark and the player has no light source) — the
@@ -68,6 +79,9 @@ client doesn't need its own darkness logic.
 1. Add the event signature to `ClientToServerEvents` or `ServerToClientEvents` in
    `packages/shared/src/protocol.ts` (add any new payload types to the same file or `game-types.ts`).
 2. Rebuild `shared` (`npm run build --workspace=packages/shared` — see
-   [getting-started.md](getting-started.md#important-shared-is-not-watched)).
+   [getting-started.md](getting-started.md#important-shared-is-not-watched)). If you're adding a runtime
+   value (a function/const, not just a type) that `client` will import — e.g. a formatting helper — see
+   the CommonJS gotcha in
+   [getting-started.md](getting-started.md#shared-exports-a-value-functionconst-not-just-types).
 3. Implement the emit/handle side in `session/connection.ts` (server) and `ws-client.ts`/`main.ts`
    (client). TypeScript will flag call sites that don't match the new contract on both ends.

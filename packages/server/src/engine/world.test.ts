@@ -88,6 +88,15 @@ describe("World", () => {
     expect(state.playersHere).toEqual(["bob"]);
   });
 
+  it("reflects a locked exit's state in the room description, and updates once unlocked", () => {
+    addPlayer(world, "alice", "locked_door_area");
+    expect(world.buildStateFor("alice").room.description).toMatch(/it's locked/i);
+
+    world.unlockedExits.add("locked_door_area:east");
+    expect(world.buildStateFor("alice").room.description).toMatch(/unlocked/i);
+    expect(world.buildStateFor("alice").room.description).not.toMatch(/it's locked/i);
+  });
+
   it("throws for unknown rooms and items", () => {
     expect(() => world.getRoom("nowhere")).toThrow();
     expect(() => world.getItem("nothing")).toThrow();

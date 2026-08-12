@@ -40,6 +40,13 @@ Add an entry to the `ITEMS` array in `engine/items.ts`:
   name: "shiny new item",
   description: "Flavor text for the item.",
   portable: true, // false = visible but can't be taken (handleTake checks this)
+  value: 20,       // gates visibility in `search <player>` — see "Adding a command" and search.ts
+  onPickupEffect: {  // optional — a temporary attribute buff/curse applied the moment it's picked up
+    attribute: "perception",
+    amount: 2,
+    durationMs: 5 * 60_000,
+    label: "the item's glow", // shown in the sidebar's status-effects list
+  },
 }
 ```
 
@@ -74,7 +81,12 @@ distinct enough that `take key` doesn't accidentally match two different items.
 4. If the command changes inventory or stats, call `channel.sendSheet(username)` afterward so the
    client's sidebar updates. If it changes what's visible in the room (movement, taking/dropping items,
    search revealing something), call `channel.sendState(username)`.
-5. Add a line to `HELP_TEXT` in `engine/commands/meta.ts` so `help` documents the new command.
+5. Add a line to `HELP_TEXT` in `engine/commands/meta.ts` so `help` documents the new command. Admin-only
+   commands (see `admin.ts`) go in `ADMIN_HELP_TEXT` instead, gated by `requireAdmin(ctx)`.
+6. If the command targets another connected player by name (like `attack`, `steal`, `search <player>`),
+   resolve them with `resolveRoommate(ctx, targetName)` from `engine/commands/targeting.ts` rather than
+   writing your own lookup — it handles case-insensitive matching and the "you don't see them here"
+   output consistently.
 
 ## Adding a puzzle
 
@@ -86,6 +98,9 @@ know how to interpret them — usually you only need to add a data entry, not ne
   `` `${roomId}:${direction}` `` with `attribute`, `skill`, `successText`, `failText`.
 - **`LOCKED_EXITS`** — an exit requires a specific item in the mover's inventory. Once unlocked by anyone,
   it's unlocked for everyone (see the global-state note in [architecture.md](architecture.md)).
+  `lockedRoomNote`/`openRoomNote` are appended to the room's `look` description so its locked/unlocked
+  state is visible without attempting the exit — keep the base `description` in `rooms.ts` state-neutral
+  (don't hardcode "It's locked" there) since these notes already cover it.
 - **`SEARCHABLE_ROOMS`** — running `search` in a room can reveal a hidden item, gated by an attribute+skill
   check. Once found by anyone, it's a normal room item from then on.
 - **`MAGIC_WORD_EFFECTS`** — saying a specific word in a specific room teleports the player, optionally

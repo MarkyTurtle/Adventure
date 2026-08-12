@@ -29,6 +29,11 @@ const HELP_TEXT = [
   "inventory / i - list what you're carrying",
   "sheet / stats - show your attributes and skills",
   "search - look for anything hidden in the room",
+  "search <player> - size up what someone's carrying, if you can do it without them noticing",
+  "steal <item> from <player> / pickpocket - try to lift an item from someone without them noticing",
+  "plant <item> on <player> / slip - covertly leave one of your items in someone's belongings, for better or worse",
+  "attack <player> / hit / fight - take a swing at someone in the room",
+  "heal [player] / cure - tend wounds; leave off the player to heal yourself",
   "say <message> - talk to others in the room (some words matter...)",
   "who - list connected players",
   "help - show this text",
@@ -37,6 +42,7 @@ const HELP_TEXT = [
 const ADMIN_HELP_TEXT = [
   "kick <username> - force-disconnect a stuck session",
   "promote <username> - grant another account admin rights",
+  "reset <username> - wipe a player's attributes/skills/inventory and send them back to the start",
 ].join("\n");
 
 export function handleHelp(ctx: CommandContext): void {

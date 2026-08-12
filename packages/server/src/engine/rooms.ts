@@ -119,7 +119,7 @@ export const ROOMS: RoomDefinition[] = [
   {
     id: "locked_door_area",
     name: "Iron-Bound Door",
-    description: "A heavy door, banded in rusted iron, blocks the way east. It's locked.",
+    description: "A heavy door, banded in rusted iron, blocks the way east.",
     exits: { west: "lower_cavern", east: "treasure_vault" },
   },
   {

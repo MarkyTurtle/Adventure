@@ -41,6 +41,10 @@ export interface LockedExit {
   requiredItemId: string;
   lockedText: string;
   unlockedText: string;
+  /** Appended to the room description while this exit is still locked. */
+  lockedRoomNote: string;
+  /** Appended to the room description once this exit has been unlocked. */
+  openRoomNote: string;
 }
 
 export const LOCKED_EXITS: Record<string, LockedExit> = {
@@ -48,6 +52,8 @@ export const LOCKED_EXITS: Record<string, LockedExit> = {
     requiredItemId: "brass_key",
     lockedText: "The iron-bound door is locked fast. You'll need something to open it.",
     unlockedText: "The brass key turns with a heavy clunk and the door swings open.",
+    lockedRoomNote: "It's locked.",
+    openRoomNote: "It stands unlocked.",
   },
 };
 

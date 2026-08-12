@@ -20,13 +20,23 @@ export function maybeImproveSkill(skills: Skills, skill: SkillName, succeeded: b
 }
 
 /**
+ * Success threshold for a d100 roll-under check: attribute*10 + skill, clamped to [5, 95] so
+ * there's always a small chance of either outcome. Exposed separately from `skillCheck` so
+ * callers that need a graded outcome (not just pass/fail) — e.g. how much a theft attempt
+ * notices — can reuse the same scale.
+ */
+export function checkThreshold(attributeValue: number, skillValue: number): number {
+  return Math.min(95, Math.max(5, attributeValue * 10 + skillValue));
+}
+
+/**
  * d100 roll-under check against attribute*10 + skill. Attributes (roughly 3-8) set a workable
  * base success rate on a character's first attempt; skill then climbs that rate toward
  * near-certainty with practice. Clamped to [5, 95] so there's always a small chance of either
  * outcome.
  */
 export function skillCheck(attributeValue: number, skillValue: number): boolean {
-  const threshold = Math.min(95, Math.max(5, attributeValue * 10 + skillValue));
+  const threshold = checkThreshold(attributeValue, skillValue);
   const roll = 1 + Math.floor(Math.random() * 100);
   return roll <= threshold;
 }

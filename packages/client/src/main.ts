@@ -49,6 +49,11 @@ function describeRoom(state: StatePayload): string {
 let socketBound = false;
 let loggingOut = false;
 
+// Open the connection as soon as the login screen loads, rather than waiting for form submit —
+// hides the handshake latency behind the time the user spends typing credentials instead of
+// stacking it in front of the first room description.
+bindSocketListeners();
+
 function bindSocketListeners(): void {
   if (socketBound) return;
   socketBound = true;
@@ -119,7 +124,6 @@ function enterGame(): void {
 
 async function attemptLogin(force: boolean): Promise<void> {
   loginError.textContent = "";
-  bindSocketListeners();
 
   const result: LoginResult = await login(usernameInput.value.trim(), passwordInput.value, force);
   if (!result.ok) {
@@ -209,6 +213,8 @@ logoutButton.addEventListener("click", () => {
   clearOutput();
   clearSidebar();
   usernameInput.focus();
+  // Re-open the connection immediately so the next login isn't stuck waiting on a fresh handshake.
+  connect();
 });
 
 commandForm.addEventListener("submit", (evt) => {

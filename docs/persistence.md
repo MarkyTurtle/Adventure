@@ -13,10 +13,17 @@ Single table, `accounts`:
 |---|---|
 | `username` | primary key, plaintext |
 | `password_hash` | bcrypt hash (`bcryptjs`, cost factor 10) — the raw password is never stored |
-| `attributes` | JSON-serialized `Attributes` |
+| `attributes` | JSON-serialized `Attributes` (base rolled values, not the effective/buffed ones) |
 | `skills` | JSON-serialized `Skills` |
-| `inventory` | JSON-serialized array of item ids |
+| `inventory` | JSON-serialized array of `{ itemId, quantity }` stacks |
 | `location` | current room id, plain text |
+| `is_admin` | `0`/`1` |
+| `health` / `max_health` | current/max hit points |
+| `status_effects` | JSON-serialized array of active `StatusEffect`s (temporary attribute modifiers) |
+
+Columns added after the table's initial creation (`is_admin`, `health`, `max_health`, `status_effects`)
+are backfilled on existing databases via `ALTER TABLE ... ADD COLUMN` migrations run at startup in
+`db.ts` — see that file if you're adding another column the same way.
 
 ## Login = registration
 
@@ -25,7 +32,8 @@ There's no separate signup flow. `authenticate(username, password)` (`session/au
 1. Validates the username (≥3 chars, `[a-zA-Z0-9_]+`) and password (≥4 chars).
 2. If the username already has an account, compares the password against the stored bcrypt hash.
 3. If it doesn't, registers it on the spot: hashes the password and creates a fresh character sheet
-   (`createCharacterSheet` — randomly rolled attributes, zeroed skills, empty inventory, starting room).
+   (`createCharacterSheet` — attributes rolled from a fixed, balanced point pool, zeroed skills, empty
+   inventory, starting room and health — see [architecture.md](architecture.md#world-state)).
 
 This is a deliberate hobby-project simplification (see the comment on `authenticate`) — there's no email,
 no password reset, no session tokens, and no rate limiting on login attempts. Fine for a small
@@ -44,7 +52,9 @@ can lose up to a minute of the most recent activity for connected players.
 
 ## When data is read
 
-Only at login: `getAccount(username)` loads the row and reconstructs a full `CharacterSheet`. Once a
+Only at login: `getAccount(username)` loads the row and reconstructs a full `CharacterSheet`, backfilling
+any attribute/skill added to the game after that row was originally saved (`fillMissingStats`) so older
+accounts don't come back with `undefined`/missing stats. Once a
 player is connected, all reads/writes happen against the in-memory `CharacterSheet` held in
 `World.players` (see [architecture.md](architecture.md#world-state)) — SQLite is not consulted again
 until the next login.

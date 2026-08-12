@@ -42,6 +42,18 @@ npm run build --workspace=packages/shared
 watch their own `node_modules` resolution, so no restart is needed for the server; the client's Vite dev
 server may need a manual browser refresh.)
 
+### `shared` exports a value (function/const), not just types
+
+`shared` compiles to CommonJS, and Vite resolves workspace-linked packages like `@adventure/shared` by
+real filesystem path rather than through `node_modules` — which is the only place Vite's dev server and
+production build normally apply CommonJS-to-ESM conversion. Pure `import type` usage is unaffected (it's
+erased at compile time, so no runtime import ever happens), but the first time the client imports an
+actual runtime value from `shared`, you'll hit `SyntaxError: The requested module ... does not provide an
+export named '...'` in the browser (dev) or a Rollup "is not exported by" build error (production). Both
+are already worked around in `packages/client/vite.config.ts` (`optimizeDeps.include` +
+`build.commonjsOptions.include`) — if you add a *new* value export to `shared` and hit this again, check
+that config still covers it. See [architecture.md](architecture.md#packages) for more.
+
 ## Other commands
 
 | Command | What it does |
@@ -50,8 +62,10 @@ server may need a manual browser refresh.)
 | `npm run typecheck` | Typechecks all three packages (`tsc --noEmit`). |
 | `npm run start --workspace=packages/server` | Runs the built server (`dist/index.js`) — use after `npm run build`. |
 | `npm run build --workspace=packages/client` | Production client build (output in `packages/client/dist`). |
+| `npm test` | Builds `shared` once, then runs the full `vitest` suite across all packages. |
+| `npm run test:watch` | Same, in watch mode. |
 
-There is currently no test suite and no lint/formatter configuration in this repo.
+There is currently no lint/formatter configuration in this repo.
 
 ## Environment variables
 

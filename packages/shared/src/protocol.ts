@@ -1,4 +1,4 @@
-import { Attributes, ItemSummary, RoomView, Skills } from "./game-types";
+import { Attributes, ItemSummary, RoomView, Skills, StatusEffect } from "./game-types";
 
 export interface LoginPayload {
   username: string;
@@ -23,9 +23,13 @@ export interface StatePayload {
 }
 
 export interface SheetPayload {
+  /** Effective attributes — base values plus any active status-effect modifiers. */
   attributes: Attributes;
   skills: Skills;
   inventory: ItemSummary[];
+  health: number;
+  maxHealth: number;
+  statusEffects: StatusEffect[];
 }
 
 export interface ChangePasswordPayload {

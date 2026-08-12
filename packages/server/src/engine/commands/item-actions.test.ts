@@ -93,4 +93,12 @@ describe("take/drop", () => {
     dispatchCommand("drop rusty knife", world, "alice", channel);
     expect(channel.output).toHaveBeenCalledWith("alice", "You aren't carrying a rusty knife.");
   });
+
+  it("applies a cursed item's status effect the moment it's picked up", () => {
+    const alice = addPlayer(world, "alice", "secret_vault");
+    dispatchCommand("take ancient amulet", world, "alice", channel);
+    expect(alice.statusEffects).toHaveLength(1);
+    expect(alice.statusEffects[0]).toMatchObject({ attribute: "luck", amount: -2 });
+    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("cold shiver"));
+  });
 });

@@ -8,6 +8,13 @@ step. There are no TypeScript project references — `server` and `client` depen
 the others, and why editing `shared/src` requires a manual rebuild (see
 [getting-started.md](getting-started.md)).
 
+`shared` compiles to CommonJS (matching `server`, which `require()`s it transparently under the hood).
+`client`'s Vite dev server and production build both need extra configuration to consume that — see
+[getting-started.md](getting-started.md#shared-exports-a-value-functionconst-not-just-types) — because
+Vite resolves workspace-linked packages by real filesystem path, which skips the CJS→ESM conversion it
+normally reserves for `node_modules` dependencies. That gap is invisible for type-only imports (erased at
+compile time) and only bites when `client` imports an actual runtime value from `shared`.
+
 ```
 packages/
   shared/   TypeScript types + Socket.IO event contracts, imported by both server and client
@@ -61,6 +68,13 @@ is a plain function `(ctx: CommandContext) => void`, where `ctx` bundles `world`
 `channel`. This makes adding a new command a matter of writing one handler function and one map entry —
 see [game-content.md](game-content.md).
 
+Command handlers are grouped by theme, one file per group: `movement.ts`, `look.ts`, `item-actions.ts`
+(take/drop), `search.ts` (room search and sizing up another player's inventory), `say.ts` (magic words),
+`combat.ts` (attack/heal), `theft.ts` (steal/plant), `meta.ts` (inventory/sheet/who/help), and `admin.ts`
+(kick/promote/reset — admin-only, gated by `requireAdmin`). `targeting.ts` holds `resolveRoommate`, a
+shared helper for resolving a typed player name to a connected username in the same room, used by
+`search.ts`, `combat.ts`, and `theft.ts`.
+
 ### World state
 
 `World` (`engine/world.ts`) holds:
@@ -72,9 +86,18 @@ Puzzle state being global (not per-character) is an intentional design choice: o
 door or finds a hidden item, it's unlocked/found for everyone from then on. See `engine/puzzles.ts` for
 the puzzle definitions this applies to.
 
-Each connected player's mutable character data (attributes, skills, inventory, location) lives on their
-`CharacterSheet`, held in their `PlayerSession` in `world.players`. That's the same object that gets
-serialized to SQLite on autosave/disconnect and rehydrated on login.
+Each connected player's mutable character data (attributes, skills, inventory, location, health, status
+effects) lives on their `CharacterSheet`, held in their `PlayerSession` in `world.players`. That's the
+same object that gets serialized to SQLite on autosave/disconnect and rehydrated on login.
+
+Attributes are rolled once at character creation (`engine/character.ts`) from a fixed point pool spread
+randomly across all nine attributes within a `[3, 8]` per-attribute range — every new character gets the
+same overall total, just distributed differently, so no one can luck into a stronger (or weaker) character
+than anyone else. `engine/statusEffects.ts` layers *temporary* modifiers on top (e.g. an item's
+`onPickupEffect`) without touching the rolled base value; `effectiveAttribute`/`effectiveAttributes` are
+what command handlers and `SheetPayload` actually read, base value plus any active modifiers, clamped to a
+minimum of 1. `@adventure/shared`'s `attributeBand` maps an effective value to a human-readable tier
+(Novice through Legend) for display — see `packages/client/src/ui/sidebar.ts`.
 
 ## Client
 

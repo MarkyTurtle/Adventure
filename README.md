@@ -38,5 +38,5 @@ For instructions aimed at Claude Code specifically, see [CLAUDE.md](CLAUDE.md).
 
 ## Project status
 
-Hobby project, in active development. There is currently no automated test suite and no lint/formatter
-configuration.
+Hobby project, in active development. Server and shared packages have a `vitest` test suite (`npm test`);
+there is still no lint/formatter configuration.

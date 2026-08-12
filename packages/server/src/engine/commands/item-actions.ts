@@ -1,5 +1,6 @@
 import { formatStackLabel, ItemDefinition } from "@adventure/shared";
 import { addStack, removeStack, stackQuantity } from "../inventory";
+import { applyPickupEffect } from "../statusEffects";
 import { CommandContext } from "./types";
 
 interface ParsedQuantity {
@@ -59,8 +60,10 @@ export function handleTake(ctx: CommandContext): void {
   const requested = parsed.quantity === "all" ? available : Math.min(parsed.quantity, available);
   world.removeItemFromRoom(roomId, itemId, requested);
   addStack(session.sheet.inventory, itemId, requested);
+  const effectMessage = applyPickupEffect(session.sheet, item);
 
   channel.output(username, `You take ${describeStack(item, requested)}.`);
+  if (effectMessage) channel.output(username, effectMessage);
   channel.broadcast(roomId, `${username} picks up ${describeStack(item, requested)}.`, username);
   channel.sendState(username);
   channel.sendSheet(username);
