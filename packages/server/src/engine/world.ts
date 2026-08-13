@@ -20,6 +20,16 @@ export interface PlayerSession {
   isAdmin: boolean;
 }
 
+/** A snapshot of `World`'s live, mutable room/puzzle state — everything that isn't a
+ * `CharacterSheet` but still needs to survive a restart. See `getPersistableState`/`restoreState`. */
+export interface WorldState {
+  unlockedExits: string[];
+  foundHiddenItems: string[];
+  itemsByRoom: Record<string, ItemStack[]>;
+  /** Keyed by `${roomId}:${itemId}`, value is the epoch ms a stock was depleted at. */
+  depletedAt: Record<string, number>;
+}
+
 export class World {
   readonly rooms = new Map<string, RoomDefinition>();
   readonly items = new Map<string, ItemDefinition>();
@@ -111,6 +121,52 @@ export class World {
     const rule = this.respawnRuleFor(roomId, itemId);
     if (rule && stackQuantity(stock, itemId) >= rule.quantity) {
       this.depletedAt.delete(`${roomId}:${itemId}`);
+    }
+  }
+
+  /** Snapshots the live room/puzzle state for persistence. Does not include players/character
+   * sheets — those are saved separately as each player's own `CharacterSheet`. */
+  getPersistableState(): WorldState {
+    const itemsByRoom: Record<string, ItemStack[]> = {};
+    for (const [roomId, stock] of this.itemsByRoom) itemsByRoom[roomId] = stock.map((s) => ({ ...s }));
+
+    const depletedAt: Record<string, number> = {};
+    for (const [key, timestamp] of this.depletedAt) depletedAt[key] = timestamp;
+
+    return {
+      unlockedExits: [...this.unlockedExits],
+      foundHiddenItems: [...this.foundHiddenItems],
+      itemsByRoom,
+      depletedAt,
+    };
+  }
+
+  /** Overwrites live room/puzzle state with a previously persisted snapshot. Meant to be called
+   * once at startup, before any player connects. Entries referencing a room/item id no longer in
+   * the current content are dropped rather than restored, so a content change between deploys
+   * can't resurrect stale state or crash a later lookup (e.g. `resolveRespawns`' `getRoom` call). */
+  restoreState(state: WorldState): void {
+    this.unlockedExits.clear();
+    for (const key of state.unlockedExits) {
+      if (this.rooms.has(key.split(":")[0])) this.unlockedExits.add(key);
+    }
+
+    this.foundHiddenItems.clear();
+    for (const itemId of state.foundHiddenItems) {
+      if (this.items.has(itemId)) this.foundHiddenItems.add(itemId);
+    }
+
+    for (const [roomId, stock] of Object.entries(state.itemsByRoom)) {
+      if (!this.rooms.has(roomId)) continue;
+      this.itemsByRoom.set(
+        roomId,
+        stock.filter((s) => this.items.has(s.itemId)),
+      );
+    }
+
+    this.depletedAt.clear();
+    for (const [key, timestamp] of Object.entries(state.depletedAt)) {
+      if (this.rooms.has(key.split(":")[0])) this.depletedAt.set(key, timestamp);
     }
   }
 

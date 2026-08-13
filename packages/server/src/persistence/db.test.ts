@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CharacterSheet } from "@adventure/shared";
 import { createCharacterSheet } from "../engine/character";
-import { createAccount, getAccount, saveCharacter } from "./db";
+import { WorldState } from "../engine/world";
+import { createAccount, getAccount, loadWorldState, saveCharacter, saveWorldState } from "./db";
 
 describe("persistence round-trip", () => {
   it("stores and reloads health, maxHealth, and statusEffects on account creation", () => {
@@ -43,5 +44,31 @@ describe("persistence round-trip", () => {
     expect(reloaded?.sheet.attributes.armour).toBeLessThanOrEqual(8);
     expect(reloaded?.sheet.skills.climbing).toBe(3); // preserved
     expect(reloaded?.sheet.skills.theft).toBe(0); // backfilled
+  });
+});
+
+describe("world state persistence", () => {
+  it("returns undefined before anything has been saved", () => {
+    expect(loadWorldState()).toBeUndefined();
+  });
+
+  it("round-trips unlocked exits, found hidden items, room stock, and respawn timers", () => {
+    const state: WorldState = {
+      unlockedExits: ["locked_door_area:east"],
+      foundHiddenItems: ["brass_key"],
+      itemsByRoom: { cabin: [{ itemId: "lantern", quantity: 2 }], clearing: [] },
+      depletedAt: { "debris_room:rusty_knife": 12345 },
+    };
+
+    saveWorldState(state);
+
+    expect(loadWorldState()).toEqual(state);
+  });
+
+  it("overwrites the previous save rather than accumulating rows", () => {
+    saveWorldState({ unlockedExits: ["a:north"], foundHiddenItems: [], itemsByRoom: {}, depletedAt: {} });
+    saveWorldState({ unlockedExits: ["b:south"], foundHiddenItems: [], itemsByRoom: {}, depletedAt: {} });
+
+    expect(loadWorldState()?.unlockedExits).toEqual(["b:south"]);
   });
 });

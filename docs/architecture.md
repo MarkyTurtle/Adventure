@@ -27,8 +27,8 @@ packages/
 One server process holds the entire game world in memory. There is no horizontal scaling story, no
 message queue, no separate game-state service — `World` in `packages/server/src/engine/world.ts` *is*
 the game state, constructed once in `index.ts` and mutated directly by command handlers as players act.
-SQLite exists purely to persist accounts and character sheets across restarts, not as the live source of
-truth while the server is running.
+SQLite exists purely to persist accounts, character sheets, and world/puzzle state across restarts, not as
+the live source of truth while the server is running (see [persistence.md](persistence.md)).
 
 ```
 Client (browser)                    Server (single Node process)

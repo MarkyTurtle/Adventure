@@ -101,4 +101,67 @@ describe("World", () => {
     expect(() => world.getRoom("nowhere")).toThrow();
     expect(() => world.getItem("nothing")).toThrow();
   });
+
+  describe("persistable world state", () => {
+    it("snapshots unlocked exits, found hidden items, room stock, and pending respawns", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1000);
+
+      world.unlockedExits.add("locked_door_area:east");
+      world.foundHiddenItems.add("brass_key");
+      world.removeItemFromRoom("debris_room", "rusty_knife", 1); // arms a respawn timer
+
+      expect(world.getPersistableState()).toEqual({
+        unlockedExits: ["locked_door_area:east"],
+        foundHiddenItems: ["brass_key"],
+        itemsByRoom: expect.objectContaining({ debris_room: [], cabin: [{ itemId: "lantern", quantity: 1 }] }),
+        depletedAt: { "debris_room:rusty_knife": 1000 },
+      });
+    });
+
+    it("restores a snapshot taken from another World instance", () => {
+      world.unlockedExits.add("locked_door_area:east");
+      world.foundHiddenItems.add("brass_key");
+      world.addItemToRoom("clearing", "silver_coin", 3);
+      const snapshot = world.getPersistableState();
+
+      const fresh = new World();
+      fresh.restoreState(snapshot);
+
+      expect(fresh.unlockedExits.has("locked_door_area:east")).toBe(true);
+      expect(fresh.foundHiddenItems.has("brass_key")).toBe(true);
+      expect(fresh.itemsInRoom("clearing")).toEqual([{ itemId: "silver_coin", quantity: 3 }]);
+    });
+
+    it("resumes a respawn timer restored from a snapshot", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+      world.removeItemFromRoom("debris_room", "rusty_knife", 1);
+      const snapshot = world.getPersistableState();
+
+      const fresh = new World();
+      fresh.restoreState(snapshot);
+      expect(fresh.itemsInRoom("debris_room")).toEqual([]);
+
+      vi.setSystemTime(5 * 60_000);
+      expect(fresh.itemsInRoom("debris_room")).toEqual([{ itemId: "rusty_knife", quantity: 1 }]);
+    });
+
+    it("drops snapshot entries referencing rooms/items no longer in the current content", () => {
+      const fresh = new World();
+      expect(() =>
+        fresh.restoreState({
+          unlockedExits: ["nowhere:north"],
+          foundHiddenItems: ["nothing"],
+          itemsByRoom: { nowhere: [{ itemId: "nothing", quantity: 1 }] },
+          depletedAt: { "nowhere:nothing": Date.now() },
+        }),
+      ).not.toThrow();
+
+      expect(fresh.unlockedExits.size).toBe(0);
+      expect(fresh.foundHiddenItems.size).toBe(0);
+      expect(fresh.getPersistableState().itemsByRoom).not.toHaveProperty("nowhere");
+      expect(fresh.getPersistableState().depletedAt).not.toHaveProperty("nowhere:nothing");
+    });
+  });
 });

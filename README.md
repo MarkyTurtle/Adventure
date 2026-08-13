@@ -33,6 +33,7 @@ commands, and common gotchas (e.g. `shared` needs a manual rebuild after edits d
 - [docs/protocol.md](docs/protocol.md) — the Socket.IO events and payloads that connect client and server
 - [docs/game-content.md](docs/game-content.md) — how to add rooms, items, commands, and puzzles
 - [docs/persistence.md](docs/persistence.md) — how accounts and character data are stored
+- [docs/extension-notes.md](docs/extension-notes.md) — where today's design will need to change as the game grows, and the trigger for each
 
 For instructions aimed at Claude Code specifically, see [CLAUDE.md](CLAUDE.md).
 

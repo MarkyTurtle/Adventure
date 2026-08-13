@@ -6,7 +6,7 @@ import { ClientToServerEvents, ServerToClientEvents } from "@adventure/shared";
 import { World } from "./engine/world";
 import { registerConnectionHandlers } from "./session/connection";
 import { ensureDefaultAdmin } from "./session/auth";
-import { saveCharacter } from "./persistence/db";
+import { loadWorldState, saveCharacter, saveWorldState } from "./persistence/db";
 
 // .env lives at the repo root, not this package — resolve relative to this file rather than
 // process.cwd() so it's found the same way whether run via `npm run dev` (cwd = repo root) or a
@@ -37,6 +37,8 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
 });
 
 const world = new World();
+const persistedWorldState = loadWorldState();
+if (persistedWorldState) world.restoreState(persistedWorldState);
 registerConnectionHandlers(io, world);
 
 app.get("/health", (_req, res) => {
@@ -48,6 +50,7 @@ setInterval(() => {
   for (const session of world.players.values()) {
     saveCharacter(session.sheet);
   }
+  saveWorldState(world.getPersistableState());
 }, AUTOSAVE_INTERVAL_MS);
 
 httpServer.listen(PORT, () => {
