@@ -26,7 +26,9 @@ db.exec(`
     is_admin INTEGER NOT NULL DEFAULT 0,
     health INTEGER NOT NULL DEFAULT ${DEFAULT_HEALTH},
     max_health INTEGER NOT NULL DEFAULT ${DEFAULT_HEALTH},
-    status_effects TEXT NOT NULL DEFAULT '[]'
+    status_effects TEXT NOT NULL DEFAULT '[]',
+    consumed_permanent_boosts TEXT NOT NULL DEFAULT '[]',
+    skill_cooldowns TEXT NOT NULL DEFAULT '{}'
   )
 `);
 
@@ -57,6 +59,12 @@ if (!hasColumn("max_health")) {
 if (!hasColumn("status_effects")) {
   db.exec(`ALTER TABLE accounts ADD COLUMN status_effects TEXT NOT NULL DEFAULT '[]'`);
 }
+if (!hasColumn("consumed_permanent_boosts")) {
+  db.exec(`ALTER TABLE accounts ADD COLUMN consumed_permanent_boosts TEXT NOT NULL DEFAULT '[]'`);
+}
+if (!hasColumn("skill_cooldowns")) {
+  db.exec(`ALTER TABLE accounts ADD COLUMN skill_cooldowns TEXT NOT NULL DEFAULT '{}'`);
+}
 
 interface AccountRow {
   username: string;
@@ -69,6 +77,8 @@ interface AccountRow {
   health: number;
   max_health: number;
   status_effects: string;
+  consumed_permanent_boosts: string;
+  skill_cooldowns: string;
 }
 
 export interface Account {
@@ -94,6 +104,8 @@ function rowToAccount(row: AccountRow): Account {
       health: row.health,
       maxHealth: row.max_health,
       statusEffects: JSON.parse(row.status_effects),
+      consumedPermanentBoosts: JSON.parse(row.consumed_permanent_boosts),
+      skillCooldowns: JSON.parse(row.skill_cooldowns),
     },
     isAdmin: !!row.is_admin,
   };
@@ -114,8 +126,8 @@ export function createAccount(
 ): void {
   db.prepare(
     `INSERT INTO accounts
-       (username, password_hash, attributes, skills, inventory, location, is_admin, health, max_health, status_effects)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (username, password_hash, attributes, skills, inventory, location, is_admin, health, max_health, status_effects, consumed_permanent_boosts, skill_cooldowns)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     username,
     passwordHash,
@@ -127,6 +139,8 @@ export function createAccount(
     sheet.health,
     sheet.maxHealth,
     JSON.stringify(sheet.statusEffects),
+    JSON.stringify(sheet.consumedPermanentBoosts),
+    JSON.stringify(sheet.skillCooldowns),
   );
 }
 
@@ -177,7 +191,7 @@ export function saveWorldState(state: WorldState): void {
 export function saveCharacter(sheet: CharacterSheet): void {
   db.prepare(
     `UPDATE accounts
-     SET attributes = ?, skills = ?, inventory = ?, location = ?, health = ?, max_health = ?, status_effects = ?
+     SET attributes = ?, skills = ?, inventory = ?, location = ?, health = ?, max_health = ?, status_effects = ?, consumed_permanent_boosts = ?, skill_cooldowns = ?
      WHERE username = ?`,
   ).run(
     JSON.stringify(sheet.attributes),
@@ -187,6 +201,8 @@ export function saveCharacter(sheet: CharacterSheet): void {
     sheet.health,
     sheet.maxHealth,
     JSON.stringify(sheet.statusEffects),
+    JSON.stringify(sheet.consumedPermanentBoosts),
+    JSON.stringify(sheet.skillCooldowns),
     sheet.username,
   );
 }

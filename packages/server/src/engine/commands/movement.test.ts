@@ -84,4 +84,23 @@ describe("movement", () => {
     dispatchCommand("north", world, "alice", channel);
     expect(alice.location).toBe("cliff_ledge");
   });
+
+  it("stops granting skill/attribute XP from the same exit once on cooldown, but keeps letting the player pass", () => {
+    const alice = addPlayer(world, "alice", "dusty_hall");
+    vi.spyOn(Math, "random").mockReturnValue(0); // near-guaranteed success and improvement
+
+    dispatchCommand("north", world, "alice", channel); // dusty_hall -> cliff_ledge
+    expect(alice.location).toBe("cliff_ledge");
+    expect(alice.skills.climbing).toBe(1);
+    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("climbing improves"));
+
+    vi.mocked(channel.output).mockClear();
+    dispatchCommand("south", world, "alice", channel); // cliff_ledge -> dusty_hall (ungated)
+    dispatchCommand("north", world, "alice", channel); // same exit again, still within cooldown
+
+    expect(alice.location).toBe("cliff_ledge");
+    expect(alice.skills.climbing).toBe(1); // unchanged
+    expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("climbing improves"));
+    expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("strength improves"));
+  });
 });

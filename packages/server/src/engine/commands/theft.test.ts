@@ -97,7 +97,7 @@ describe("steal", () => {
     dispatchCommand("steal ancient amulet from alice", world, "bob", channel);
 
     expect(bob.statusEffects).toHaveLength(1);
-    expect(bob.statusEffects[0]).toMatchObject({ attribute: "luck", amount: -2 });
+    expect(bob.statusEffects[0]).toMatchObject({ attribute: "luck", amount: -10 });
     expect(alice.statusEffects).toEqual([]);
     expect(channel.output).toHaveBeenCalledWith("bob", expect.stringContaining("ancient amulet"));
   });
@@ -183,7 +183,7 @@ describe("plant", () => {
     dispatchCommand("plant ancient amulet on alice", world, "bob", channel);
 
     expect(alice.statusEffects).toHaveLength(1);
-    expect(alice.statusEffects[0]).toMatchObject({ attribute: "luck", amount: -2 });
+    expect(alice.statusEffects[0]).toMatchObject({ attribute: "luck", amount: -10 });
     expect(bob.statusEffects).toEqual([]);
     expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("wave of weakness"));
     expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("ancient amulet"));

@@ -1,4 +1,5 @@
 import { ATTRIBUTE_NAMES, AttributeName, Attributes, CharacterSheet, ItemDefinition, StatusEffect } from "@adventure/shared";
+import { MAX_ATTRIBUTE } from "./character";
 
 let effectSeq = 0;
 
@@ -61,4 +62,20 @@ export function applyPickupEffect(sheet: CharacterSheet, item: ItemDefinition, r
   return boon
     ? `You suddenly feel a surge of vitality — your ${effect.attribute} feels stronger for a while.`
     : `You suddenly feel a wave of weakness — your ${effect.attribute} feels weaker for a while.`;
+}
+
+/** Triggers an item's `onPickupPermanentBoost` (if it has one) on whoever's inventory it just
+ * entered — but only the first time this item's boost is ever applied to this character (see
+ * `consumedPermanentBoosts`), so repeated take/drop/steal can't restack it. Unlike
+ * `applyPickupEffect`, this mutates the base attribute directly rather than pushing a
+ * `StatusEffect`, since the boost never expires. */
+export function applyPermanentBoost(sheet: CharacterSheet, item: ItemDefinition): string | undefined {
+  const boost = item.onPickupPermanentBoost;
+  if (!boost) return undefined;
+  if (sheet.consumedPermanentBoosts.includes(item.id)) return undefined;
+
+  sheet.consumedPermanentBoosts.push(item.id);
+  sheet.attributes[boost.attribute] = Math.min(MAX_ATTRIBUTE, sheet.attributes[boost.attribute] + boost.amount);
+
+  return `Something about the ${boost.label ?? item.name} feels like it's changed you permanently — your ${boost.attribute} has increased.`;
 }

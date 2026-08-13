@@ -98,7 +98,22 @@ describe("take/drop", () => {
     const alice = addPlayer(world, "alice", "secret_vault");
     dispatchCommand("take ancient amulet", world, "alice", channel);
     expect(alice.statusEffects).toHaveLength(1);
-    expect(alice.statusEffects[0]).toMatchObject({ attribute: "luck", amount: -2 });
+    expect(alice.statusEffects[0]).toMatchObject({ attribute: "luck", amount: -10 });
     expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("cold shiver"));
+  });
+
+  it("applies a permanent-boost item's attribute increase once, but not on a repeat pickup", () => {
+    const alice = addPlayer(world, "alice", "high_gallery");
+    const before = alice.attributes.strength;
+
+    dispatchCommand("take strength tonic", world, "alice", channel);
+    expect(alice.attributes.strength).toBe(before + 15);
+    expect(alice.consumedPermanentBoosts).toEqual(["strength_tonic"]);
+    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("changed you permanently"));
+
+    dispatchCommand("drop strength tonic", world, "alice", channel);
+    dispatchCommand("take strength tonic", world, "alice", channel);
+    expect(alice.attributes.strength).toBe(before + 15);
+    expect(alice.consumedPermanentBoosts).toEqual(["strength_tonic"]);
   });
 });

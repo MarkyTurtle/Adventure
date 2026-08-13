@@ -1,25 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { attributeBand } from "./game-types";
+import { attributeBand, skillBand } from "./game-types";
 
 describe("attributeBand", () => {
   it.each([
-    [0, "Novice"],
-    [3, "Novice"],
-    [4, "Apprentice"],
-    [5, "Apprentice"],
-    [6, "Competent"],
-    [7, "Competent"],
-    [8, "Journeyman"],
-    [9, "Journeyman"],
-    [10, "Expert"],
-    [12, "Master"],
-    [14, "Legend"],
-    [100, "Legend"],
+    [0, "Untrained"],
+    [14, "Untrained"],
+    [15, "Novice"],
+    [29, "Novice"],
+    [30, "Apprentice"],
+    [49, "Apprentice"],
+    [50, "Competent"],
+    [69, "Competent"],
+    [70, "Journeyman"],
+    [84, "Journeyman"],
+    [85, "Expert"],
+    [94, "Expert"],
+    [95, "Master"],
+    [100, "Master"],
   ])("bands %i as %s", (value, expected) => {
     expect(attributeBand(value)).toBe(expected);
   });
 
-  it("falls back to Novice below the lowest threshold", () => {
-    expect(attributeBand(-5)).toBe("Novice");
+  it("falls back to Untrained below the lowest threshold", () => {
+    expect(attributeBand(-5)).toBe("Untrained");
+  });
+});
+
+describe("skillBand", () => {
+  it.each([
+    [0, "Untrained"],
+    [14, "Untrained"],
+    [15, "Novice"],
+    [29, "Novice"],
+    [30, "Apprentice"],
+    [49, "Apprentice"],
+    [50, "Competent"],
+    [69, "Competent"],
+    [70, "Journeyman"],
+    [84, "Journeyman"],
+    [85, "Expert"],
+    [94, "Expert"],
+    [95, "Master"],
+    [100, "Master"],
+  ])("bands %i as %s", (value, expected) => {
+    expect(skillBand(value)).toBe(expected);
+  });
+
+  it("falls back to Untrained below the lowest threshold", () => {
+    expect(skillBand(-5)).toBe("Untrained");
   });
 });

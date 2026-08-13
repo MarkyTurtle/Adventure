@@ -30,7 +30,7 @@ export const ITEMS: ItemDefinition[] = [
     description: "A fist-sized geode, cracked open to show a nest of clear quartz points.",
     portable: true,
     value: 25,
-    onPickupEffect: { attribute: "perception", amount: 2, durationMs: 5 * 60_000, label: "the geode's clarity" },
+    onPickupEffect: { attribute: "perception", amount: 10, durationMs: 5 * 60_000, label: "the geode's clarity" },
   },
   {
     id: "gold_locket",
@@ -59,6 +59,14 @@ export const ITEMS: ItemDefinition[] = [
     description: "An amulet of a metal you don't recognize, warm to the touch.",
     portable: true,
     value: 70,
-    onPickupEffect: { attribute: "luck", amount: -2, durationMs: 5 * 60_000, label: "the amulet's curse" },
+    onPickupEffect: { attribute: "luck", amount: -10, durationMs: 5 * 60_000, label: "the amulet's curse" },
+  },
+  {
+    id: "strength_tonic",
+    name: "strength tonic",
+    description: "A small vial of thick, metallic-tasting liquid. It smells like it means business.",
+    portable: true,
+    value: 40,
+    onPickupPermanentBoost: { attribute: "strength", amount: 15, label: "tonic" },
   },
 ];

@@ -1,6 +1,6 @@
 import { formatStackLabel, ItemDefinition } from "@adventure/shared";
 import { addStack, removeStack, stackQuantity } from "../inventory";
-import { applyPickupEffect } from "../statusEffects";
+import { applyPermanentBoost, applyPickupEffect } from "../statusEffects";
 import { CommandContext } from "./types";
 
 interface ParsedQuantity {
@@ -61,9 +61,11 @@ export function handleTake(ctx: CommandContext): void {
   world.removeItemFromRoom(roomId, itemId, requested);
   addStack(session.sheet.inventory, itemId, requested);
   const effectMessage = applyPickupEffect(session.sheet, item);
+  const boostMessage = applyPermanentBoost(session.sheet, item);
 
   channel.output(username, `You take ${describeStack(item, requested)}.`);
   if (effectMessage) channel.output(username, effectMessage);
+  if (boostMessage) channel.output(username, boostMessage);
   channel.broadcast(roomId, `${username} picks up ${describeStack(item, requested)}.`, username);
   channel.sendState(username);
   channel.sendSheet(username);

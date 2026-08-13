@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CharacterSheet, ItemDefinition } from "@adventure/shared";
-import { createCharacterSheet } from "./character";
-import { applyPickupEffect, applyStatusEffect, effectiveAttribute, effectiveAttributes, pruneExpiredEffects } from "./statusEffects";
+import { createCharacterSheet, MAX_ATTRIBUTE } from "./character";
+import {
+  applyPermanentBoost,
+  applyPickupEffect,
+  applyStatusEffect,
+  effectiveAttribute,
+  effectiveAttributes,
+  pruneExpiredEffects,
+} from "./statusEffects";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -102,5 +109,56 @@ describe("applyPickupEffect", () => {
     const message = applyPickupEffect(s, cursedItem, false);
     expect(s.statusEffects).toHaveLength(1);
     expect(message).not.toContain("cursed ring");
+  });
+});
+
+describe("applyPermanentBoost", () => {
+  const boostItem: ItemDefinition = {
+    id: "tonic",
+    name: "tonic",
+    description: "test",
+    portable: true,
+    onPickupPermanentBoost: { attribute: "strength", amount: 15 },
+  };
+  const plainItem: ItemDefinition = {
+    id: "rock",
+    name: "rock",
+    description: "test",
+    portable: true,
+  };
+
+  it("returns undefined and applies nothing for an item with no permanent boost", () => {
+    const s = sheet();
+    const before = s.attributes.strength;
+    expect(applyPermanentBoost(s, plainItem)).toBeUndefined();
+    expect(s.attributes.strength).toBe(before);
+    expect(s.consumedPermanentBoosts).toEqual([]);
+  });
+
+  it("permanently increases the base attribute and records the item as consumed", () => {
+    const s = sheet();
+    const before = s.attributes.strength;
+    const message = applyPermanentBoost(s, boostItem);
+    expect(s.attributes.strength).toBe(before + 15);
+    expect(s.consumedPermanentBoosts).toEqual(["tonic"]);
+    expect(message).toContain("permanently");
+  });
+
+  it("does not re-apply the boost on a repeat pickup of the same item", () => {
+    const s = sheet();
+    applyPermanentBoost(s, boostItem);
+    const afterFirst = s.attributes.strength;
+
+    const message = applyPermanentBoost(s, boostItem);
+    expect(message).toBeUndefined();
+    expect(s.attributes.strength).toBe(afterFirst);
+    expect(s.consumedPermanentBoosts).toEqual(["tonic"]);
+  });
+
+  it("clamps the boosted attribute to MAX_ATTRIBUTE", () => {
+    const s = sheet();
+    s.attributes.strength = MAX_ATTRIBUTE - 5;
+    applyPermanentBoost(s, boostItem);
+    expect(s.attributes.strength).toBe(MAX_ATTRIBUTE);
   });
 });

@@ -68,7 +68,7 @@ describe("search <player>", () => {
       { itemId: "golden_idol", quantity: 1 }, // value 90
     ]);
     const bob = addPlayer(world, "bob", "clearing");
-    bob.attributes.perception = 5; // threshold = 5*10 + 0 = 50
+    bob.attributes.perception = 50; // threshold = 50 + 0/2 = 50
     bob.skills.theft = 0;
 
     vi.spyOn(Math, "random").mockReturnValue(0); // near-guaranteed success

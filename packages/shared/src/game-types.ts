@@ -36,29 +36,31 @@ export const ATTRIBUTE_NAMES: AttributeName[] = [
   "intelligence",
 ];
 
-/** Ordered thresholds mapping a numeric attribute value to a human-readable proficiency band.
- * Base rolls land in the 3-8 range (see `character.ts`), which spans Novice through
- * Journeyman here — Expert/Master/Legend are headroom for temporary buffs (status effects
- * can push an attribute above its rolled value) rather than something a fresh character
- * starts with. */
-const ATTRIBUTE_BAND_THRESHOLDS: [min: number, label: string][] = [
-  [0, "Novice"],
-  [4, "Apprentice"],
-  [6, "Competent"],
-  [8, "Journeyman"],
-  [10, "Expert"],
-  [12, "Master"],
-  [14, "Legend"],
+/** Ordered thresholds mapping a numeric stat value to a human-readable proficiency band. Shared
+ * by both attributes and skills — both are 0-100 stats that climb via learn-by-doing
+ * (`maybeImproveAttribute`/`maybeImproveSkill` in the server engine), so the same bands apply to
+ * either one. */
+const STAT_BAND_THRESHOLDS: [min: number, label: string][] = [
+  [0, "Untrained"],
+  [15, "Novice"],
+  [30, "Apprentice"],
+  [50, "Competent"],
+  [70, "Journeyman"],
+  [85, "Expert"],
+  [95, "Master"],
 ];
 
-export function attributeBand(value: number): string {
-  let label = ATTRIBUTE_BAND_THRESHOLDS[0][1];
-  for (const [min, bandLabel] of ATTRIBUTE_BAND_THRESHOLDS) {
+function statBand(value: number): string {
+  let label = STAT_BAND_THRESHOLDS[0][1];
+  for (const [min, bandLabel] of STAT_BAND_THRESHOLDS) {
     if (value < min) break;
     label = bandLabel;
   }
   return label;
 }
+
+export const attributeBand = statBand;
+export const skillBand = statBand;
 
 export const SKILL_NAMES: SkillName[] = [
   "climbing",
@@ -109,6 +111,16 @@ export interface ItemDefinition {
     amount: number;
     durationMs: number;
     /** Shown in the status-effect list; defaults to the item's name. */
+    label?: string;
+  };
+  /** Triggers once ever, the first time this item enters a given character's inventory
+   * (take/steal/plant): a permanent attribute increase. Unlike `onPickupEffect`, this never
+   * expires and never re-applies on later pickups of the same item by the same character (see
+   * `CharacterSheet.consumedPermanentBoosts`). */
+  onPickupPermanentBoost?: {
+    attribute: AttributeName;
+    amount: number;
+    /** Shown in the pickup message; defaults to the item's name. */
     label?: string;
   };
 }
@@ -173,4 +185,12 @@ export interface CharacterSheet {
   health: number;
   maxHealth: number;
   statusEffects: StatusEffect[];
+  /** Ids of items whose `onPickupPermanentBoost` has already been applied to this character —
+   * prevents restacking the same permanent boost via repeated take/drop/steal. */
+  consumedPermanentBoosts: string[];
+  /** Maps an "action+context" key (e.g. a specific exit, target player, or room) to the
+   * timestamp its skill/attribute learning cooldown expires — see `engine/skills.ts`'s
+   * `onImprovementCooldown`/`startImprovementCooldown`. Prevents farming skill/attribute XP by
+   * repeating the same trivial action against the same target/environment indefinitely. */
+  skillCooldowns: Record<string, number>;
 }

@@ -1,6 +1,7 @@
 import { formatStackLabel } from "@adventure/shared";
+import { maybeImproveAttribute } from "../character";
 import { SEARCHABLE_ROOMS } from "../puzzles";
-import { checkThreshold, maybeImproveSkill, skillCheck } from "../skills";
+import { checkThreshold, maybeImproveSkill, onImprovementCooldown, skillCheck, startImprovementCooldown } from "../skills";
 import { effectiveAttribute } from "../statusEffects";
 import { resolveRoommate } from "./targeting";
 import { CommandContext } from "./types";
@@ -30,12 +31,23 @@ export function handleSearch(ctx: CommandContext): void {
     session.sheet.attributes[searchable.attribute],
     session.sheet.skills[searchable.skill],
   );
-  const improved = maybeImproveSkill(session.sheet.skills, searchable.skill, succeeded);
+  const cooldownKey = `search:${roomId}`;
+  const onCooldown = onImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
+  const skillImproved = !onCooldown && maybeImproveSkill(session.sheet.skills, searchable.skill, succeeded);
+  const attributeImproved =
+    !onCooldown && maybeImproveAttribute(session.sheet.attributes, searchable.attribute, succeeded);
+  if (skillImproved || attributeImproved) startImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
   channel.output(username, succeeded ? searchable.successText : searchable.failText);
-  if (improved) {
+  if (skillImproved) {
     channel.output(username, `(Your ${searchable.skill} improves to ${session.sheet.skills[searchable.skill]}.)`);
-    channel.sendSheet(username);
   }
+  if (attributeImproved) {
+    channel.output(
+      username,
+      `(Your ${searchable.attribute} improves to ${session.sheet.attributes[searchable.attribute]}.)`,
+    );
+  }
+  if (skillImproved || attributeImproved) channel.sendSheet(username);
 
   if (succeeded) {
     world.foundHiddenItems.add(searchable.itemId);
@@ -57,7 +69,11 @@ function handleSearchPlayer(ctx: CommandContext, targetName: string): void {
   const targetSheet = world.getSession(target).sheet;
   const perception = effectiveAttribute(session.sheet, "perception");
   const succeeded = skillCheck(perception, session.sheet.skills.theft);
-  const improved = maybeImproveSkill(session.sheet.skills, "theft", succeeded);
+  const cooldownKey = `search:${target}`;
+  const onCooldown = onImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
+  const improved = !onCooldown && maybeImproveSkill(session.sheet.skills, "theft", succeeded);
+  const perceptionImproved = !onCooldown && maybeImproveAttribute(session.sheet.attributes, "perception", succeeded);
+  if (improved || perceptionImproved) startImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
 
   if (!succeeded) {
     channel.output(username, `You try to size up what ${target} is carrying, but they notice you looking.`);
@@ -75,6 +91,9 @@ function handleSearchPlayer(ctx: CommandContext, targetName: string): void {
 
   if (improved) {
     channel.output(username, `(Your theft improves to ${session.sheet.skills.theft}.)`);
-    channel.sendSheet(username);
   }
+  if (perceptionImproved) {
+    channel.output(username, `(Your perception improves to ${session.sheet.attributes.perception}.)`);
+  }
+  if (improved || perceptionImproved) channel.sendSheet(username);
 }

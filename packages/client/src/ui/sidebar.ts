@@ -1,4 +1,4 @@
-import { attributeBand, SheetPayload, StatePayload } from "@adventure/shared";
+import { attributeBand, SheetPayload, skillBand, StatePayload } from "@adventure/shared";
 
 const roomName = document.getElementById("room-name") as HTMLHeadingElement;
 const playersHere = document.getElementById("players-here") as HTMLParagraphElement;
@@ -42,7 +42,7 @@ export function renderSheet(sheet: SheetPayload): void {
   }
 
   renderStatBlock(attributesList, sheet.attributes, attributeBand);
-  renderStatBlock(skillsList, sheet.skills);
+  renderStatBlock(skillsList, sheet.skills, skillBand);
 
   inventoryList.innerHTML = "";
   for (const item of sheet.inventory) {

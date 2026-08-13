@@ -87,7 +87,10 @@ export const ROOMS: RoomDefinition[] = [
     name: "High Gallery",
     description: "A gallery overlooking the hall below. Old bones are scattered in an alcove to the north.",
     exits: { down: "cliff_ledge", north: "bone_room" },
-    startingItems: [{ itemId: "gold_locket", quantity: 1 }],
+    startingItems: [
+      { itemId: "gold_locket", quantity: 1 },
+      { itemId: "strength_tonic", quantity: 1 },
+    ],
   },
   {
     id: "bone_room",

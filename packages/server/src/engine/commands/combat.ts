@@ -1,5 +1,6 @@
+import { maybeImproveAttribute } from "../character";
 import { START_ROOM_ID } from "../rooms";
-import { maybeImproveSkill, skillCheck } from "../skills";
+import { maybeImproveSkill, onImprovementCooldown, skillCheck, startImprovementCooldown } from "../skills";
 import { effectiveAttribute } from "../statusEffects";
 import { resolveRoommate } from "./targeting";
 import { CommandContext } from "./types";
@@ -26,8 +27,21 @@ export function handleAttack(ctx: CommandContext): void {
   const roomId = session.sheet.location;
 
   const hit = skillCheck(effectiveAttribute(session.sheet, "strength"), session.sheet.skills.attack);
-  const attackImproved = maybeImproveSkill(session.sheet.skills, "attack", hit);
-  const defenseImproved = maybeImproveSkill(targetSession.sheet.skills, "defense", !hit);
+
+  const attackCooldownKey = `attack:${target}`;
+  const attackerOnCooldown = onImprovementCooldown(session.sheet.skillCooldowns, attackCooldownKey);
+  const attackImproved = !attackerOnCooldown && maybeImproveSkill(session.sheet.skills, "attack", hit);
+  const strengthImproved = !attackerOnCooldown && maybeImproveAttribute(session.sheet.attributes, "strength", hit);
+  if (attackImproved || strengthImproved) startImprovementCooldown(session.sheet.skillCooldowns, attackCooldownKey);
+
+  const defendCooldownKey = `defend:${username}`;
+  const defenderOnCooldown = onImprovementCooldown(targetSession.sheet.skillCooldowns, defendCooldownKey);
+  const defenseImproved = !defenderOnCooldown && maybeImproveSkill(targetSession.sheet.skills, "defense", !hit);
+  const constitutionImproved =
+    !defenderOnCooldown && maybeImproveAttribute(targetSession.sheet.attributes, "constitution", !hit);
+  if (defenseImproved || constitutionImproved) {
+    startImprovementCooldown(targetSession.sheet.skillCooldowns, defendCooldownKey);
+  }
 
   channel.broadcast(roomId, `${username} attacks ${target}.`, username);
 
@@ -37,7 +51,7 @@ export function handleAttack(ctx: CommandContext): void {
   } else {
     const rawDamage = 3 + Math.floor(Math.random() * 6) + Math.floor(session.sheet.skills.attack / 20);
     const mitigation =
-      Math.floor(effectiveAttribute(targetSession.sheet, "constitution") / 2) +
+      Math.floor(effectiveAttribute(targetSession.sheet, "constitution") / 15) +
       Math.floor(targetSession.sheet.skills.defense / 10);
     const damage = Math.max(MIN_DAMAGE, rawDamage - mitigation);
     targetSession.sheet.health = Math.max(0, targetSession.sheet.health - damage);
@@ -54,12 +68,19 @@ export function handleAttack(ctx: CommandContext): void {
 
   if (attackImproved) {
     channel.output(username, `(Your attack improves to ${session.sheet.skills.attack}.)`);
-    channel.sendSheet(username);
   }
+  if (strengthImproved) {
+    channel.output(username, `(Your strength improves to ${session.sheet.attributes.strength}.)`);
+  }
+  if (attackImproved || strengthImproved) channel.sendSheet(username);
+
   if (defenseImproved) {
     channel.output(target, `(Your defense improves to ${targetSession.sheet.skills.defense}.)`);
-    channel.sendSheet(target);
   }
+  if (constitutionImproved) {
+    channel.output(target, `(Your constitution improves to ${targetSession.sheet.attributes.constitution}.)`);
+  }
+  if (defenseImproved || constitutionImproved) channel.sendSheet(target);
 }
 
 /** Defeat isn't permanent: health and status effects reset and the player is sent back to the
@@ -99,7 +120,12 @@ export function handleHeal(ctx: CommandContext): void {
   }
 
   const succeeded = skillCheck(effectiveAttribute(session.sheet, "intelligence"), session.sheet.skills.healing);
-  const improved = maybeImproveSkill(session.sheet.skills, "healing", succeeded);
+  const cooldownKey = `heal:${target}`;
+  const onCooldown = onImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
+  const improved = !onCooldown && maybeImproveSkill(session.sheet.skills, "healing", succeeded);
+  const intelligenceImproved =
+    !onCooldown && maybeImproveAttribute(session.sheet.attributes, "intelligence", succeeded);
+  if (improved || intelligenceImproved) startImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
 
   if (!succeeded) {
     channel.output(
@@ -110,7 +136,7 @@ export function handleHeal(ctx: CommandContext): void {
     );
   } else {
     const amount =
-      5 + Math.floor(session.sheet.skills.healing / 10) + Math.floor(effectiveAttribute(session.sheet, "intelligence") / 2);
+      5 + Math.floor(session.sheet.skills.healing / 10) + Math.floor(effectiveAttribute(session.sheet, "intelligence") / 15);
     targetSession.sheet.health = Math.min(targetSession.sheet.maxHealth, targetSession.sheet.health + amount);
 
     if (self) {
@@ -124,6 +150,9 @@ export function handleHeal(ctx: CommandContext): void {
 
   if (improved) {
     channel.output(username, `(Your healing improves to ${session.sheet.skills.healing}.)`);
-    channel.sendSheet(username);
   }
+  if (intelligenceImproved) {
+    channel.output(username, `(Your intelligence improves to ${session.sheet.attributes.intelligence}.)`);
+  }
+  if (improved || intelligenceImproved) channel.sendSheet(username);
 }

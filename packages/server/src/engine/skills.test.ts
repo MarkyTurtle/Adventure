@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { maybeImproveSkill, skillCheck } from "./skills";
+import {
+  IMPROVEMENT_COOLDOWN_MS,
+  maybeImproveSkill,
+  onImprovementCooldown,
+  skillCheck,
+  startImprovementCooldown,
+} from "./skills";
 import { SKILL_NAMES, Skills } from "@adventure/shared";
 
 afterEach(() => {
@@ -10,12 +16,12 @@ describe("skillCheck", () => {
   it("succeeds when the roll lands on or under the threshold", () => {
     // roll = 1 + floor(random * 100); random just under 0.5 -> roll 50
     vi.spyOn(Math, "random").mockReturnValue(0.49);
-    expect(skillCheck(5, 0)).toBe(true); // threshold 50
+    expect(skillCheck(50, 0)).toBe(true); // threshold = 50 + 0/2 = 50
   });
 
   it("fails when the roll lands above the threshold", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5); // roll 51
-    expect(skillCheck(5, 0)).toBe(false); // threshold 50
+    expect(skillCheck(50, 0)).toBe(false); // threshold = 50 + 0/2 = 50
   });
 
   it("clamps the threshold to a minimum of 5", () => {
@@ -27,9 +33,9 @@ describe("skillCheck", () => {
 
   it("clamps the threshold to a maximum of 95", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.94); // roll 95
-    expect(skillCheck(20, 50)).toBe(true);
+    expect(skillCheck(100, 100)).toBe(true); // threshold = min(95, 100 + 50) = 95
     vi.spyOn(Math, "random").mockReturnValue(0.95); // roll 96
-    expect(skillCheck(20, 50)).toBe(false);
+    expect(skillCheck(100, 100)).toBe(false);
   });
 });
 
@@ -71,5 +77,40 @@ describe("maybeImproveSkill", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     expect(maybeImproveSkill(skills, "climbing", true)).toBe(false);
     expect(skills.climbing).toBe(100);
+  });
+});
+
+describe("onImprovementCooldown / startImprovementCooldown", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reports no cooldown for a context that has never improved", () => {
+    expect(onImprovementCooldown({}, "move:dusty_hall:north")).toBe(false);
+  });
+
+  it("reports on cooldown immediately after starting one", () => {
+    const cooldowns: Record<string, number> = {};
+    startImprovementCooldown(cooldowns, "move:dusty_hall:north");
+    expect(onImprovementCooldown(cooldowns, "move:dusty_hall:north")).toBe(true);
+  });
+
+  it("does not affect other contexts", () => {
+    const cooldowns: Record<string, number> = {};
+    startImprovementCooldown(cooldowns, "move:dusty_hall:north");
+    expect(onImprovementCooldown(cooldowns, "move:cliff_ledge:up")).toBe(false);
+  });
+
+  it("expires after IMPROVEMENT_COOLDOWN_MS", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const cooldowns: Record<string, number> = {};
+    startImprovementCooldown(cooldowns, "move:dusty_hall:north");
+
+    vi.setSystemTime(IMPROVEMENT_COOLDOWN_MS - 1);
+    expect(onImprovementCooldown(cooldowns, "move:dusty_hall:north")).toBe(true);
+
+    vi.setSystemTime(IMPROVEMENT_COOLDOWN_MS + 1);
+    expect(onImprovementCooldown(cooldowns, "move:dusty_hall:north")).toBe(false);
   });
 });

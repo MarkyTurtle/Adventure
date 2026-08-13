@@ -40,10 +40,32 @@ describe("persistence round-trip", () => {
 
     const reloaded = getAccount("legacyplayer");
     expect(reloaded?.sheet.attributes.strength).toBe(7); // preserved
-    expect(reloaded?.sheet.attributes.armour).toBeGreaterThanOrEqual(3);
-    expect(reloaded?.sheet.attributes.armour).toBeLessThanOrEqual(8);
+    expect(reloaded?.sheet.attributes.armour).toBeGreaterThanOrEqual(5);
+    expect(reloaded?.sheet.attributes.armour).toBeLessThanOrEqual(25);
     expect(reloaded?.sheet.skills.climbing).toBe(3); // preserved
     expect(reloaded?.sheet.skills.theft).toBe(0); // backfilled
+  });
+
+  it("persists changes to consumedPermanentBoosts made after creation", () => {
+    const sheet = createCharacterSheet("boostplayer");
+    createAccount("boostplayer", "hash", sheet);
+
+    sheet.consumedPermanentBoosts = ["strength_tonic"];
+    saveCharacter(sheet);
+
+    const reloaded = getAccount("boostplayer");
+    expect(reloaded?.sheet.consumedPermanentBoosts).toEqual(["strength_tonic"]);
+  });
+
+  it("persists changes to skillCooldowns made after creation", () => {
+    const sheet = createCharacterSheet("cooldownplayer");
+    createAccount("cooldownplayer", "hash", sheet);
+
+    sheet.skillCooldowns = { "move:dusty_hall:north": 12345 };
+    saveCharacter(sheet);
+
+    const reloaded = getAccount("cooldownplayer");
+    expect(reloaded?.sheet.skillCooldowns).toEqual({ "move:dusty_hall:north": 12345 });
   });
 });
 

@@ -1,7 +1,8 @@
 import { formatStackLabel } from "@adventure/shared";
+import { maybeImproveAttribute } from "../character";
 import { addStack, removeStack, stackQuantity } from "../inventory";
-import { maybeImproveSkill, skillCheck } from "../skills";
-import { applyPickupEffect, effectiveAttribute } from "../statusEffects";
+import { maybeImproveSkill, onImprovementCooldown, skillCheck, startImprovementCooldown } from "../skills";
+import { applyPermanentBoost, applyPickupEffect, effectiveAttribute } from "../statusEffects";
 import { resolveRoommate } from "./targeting";
 import { CommandContext } from "./types";
 
@@ -49,26 +50,35 @@ export function handleSteal(ctx: CommandContext): void {
 
   const item = world.getItem(itemId);
   const succeeded = skillCheck(effectiveAttribute(session.sheet, "agility"), session.sheet.skills.theft);
-  const improved = maybeImproveSkill(session.sheet.skills, "theft", succeeded);
+  const cooldownKey = `steal:${target}:${itemId}`;
+  const onCooldown = onImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
+  const improved = !onCooldown && maybeImproveSkill(session.sheet.skills, "theft", succeeded);
+  const agilityImproved = !onCooldown && maybeImproveAttribute(session.sheet.attributes, "agility", succeeded);
+  if (improved || agilityImproved) startImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
 
   if (succeeded) {
     removeStack(targetSession.sheet.inventory, itemId, 1);
     addStack(session.sheet.inventory, itemId, 1);
     const effectMessage = applyPickupEffect(session.sheet, item);
+    const boostMessage = applyPermanentBoost(session.sheet, item);
     channel.output(
       username,
       `With a moment's distraction, you lift ${formatStackLabel(item, 1)} from ${target} without them noticing.`,
     );
     if (effectMessage) channel.output(username, effectMessage);
+    if (boostMessage) channel.output(username, boostMessage);
     channel.sendSheet(target);
   } else {
     channel.output(username, `You reach for ${target}'s ${item.name}, but they catch you in the act and pull away.`);
     channel.output(target, `${username} tries to steal your ${item.name}, but you catch them in the act!`);
   }
 
-  if (succeeded || improved) channel.sendSheet(username);
+  if (succeeded || improved || agilityImproved) channel.sendSheet(username);
   if (improved) {
     channel.output(username, `(Your theft improves to ${session.sheet.skills.theft}.)`);
+  }
+  if (agilityImproved) {
+    channel.output(username, `(Your agility improves to ${session.sheet.attributes.agility}.)`);
   }
 }
 
@@ -106,17 +116,23 @@ export function handlePlant(ctx: CommandContext): void {
 
   const item = world.getItem(itemId);
   const succeeded = skillCheck(effectiveAttribute(session.sheet, "agility"), session.sheet.skills.theft);
-  const improved = maybeImproveSkill(session.sheet.skills, "theft", succeeded);
+  const cooldownKey = `plant:${target}:${itemId}`;
+  const onCooldown = onImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
+  const improved = !onCooldown && maybeImproveSkill(session.sheet.skills, "theft", succeeded);
+  const agilityImproved = !onCooldown && maybeImproveAttribute(session.sheet.attributes, "agility", succeeded);
+  if (improved || agilityImproved) startImprovementCooldown(session.sheet.skillCooldowns, cooldownKey);
 
   if (succeeded) {
     removeStack(session.sheet.inventory, itemId, 1);
     addStack(targetSession.sheet.inventory, itemId, 1);
     const effectMessage = applyPickupEffect(targetSession.sheet, item, false);
+    const boostMessage = applyPermanentBoost(targetSession.sheet, item);
     channel.output(
       username,
       `With a moment's distraction, you slip ${formatStackLabel(item, 1)} into ${target}'s belongings without them noticing.`,
     );
     if (effectMessage) channel.output(target, effectMessage);
+    if (boostMessage) channel.output(target, boostMessage);
     channel.sendSheet(target);
   } else {
     channel.output(
@@ -126,8 +142,11 @@ export function handlePlant(ctx: CommandContext): void {
     channel.output(target, `${username} tries to slip something into your belongings, but you notice and hand it back!`);
   }
 
-  if (succeeded || improved) channel.sendSheet(username);
+  if (succeeded || improved || agilityImproved) channel.sendSheet(username);
   if (improved) {
     channel.output(username, `(Your theft improves to ${session.sheet.skills.theft}.)`);
+  }
+  if (agilityImproved) {
+    channel.output(username, `(Your agility improves to ${session.sheet.attributes.agility}.)`);
   }
 }
