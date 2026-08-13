@@ -3,6 +3,7 @@ import { maybeImproveAttribute } from "../character";
 import { hasItem } from "../inventory";
 import { EXIT_GATES, LOCKED_EXITS } from "../puzzles";
 import { maybeImproveSkill, onImprovementCooldown, skillCheck, startImprovementCooldown } from "../skills";
+import { announceRoommates } from "./appraisal";
 import { CommandContext } from "./types";
 
 export function resolveDirection(word: string): Direction | undefined {
@@ -60,4 +61,5 @@ export function handleMove(ctx: CommandContext, direction: Direction): void {
   channel.moveRoom(username, fromRoomId, destinationId);
   channel.broadcast(destinationId, `${username} arrives.`, username);
   channel.sendState(username);
+  announceRoommates(ctx);
 }

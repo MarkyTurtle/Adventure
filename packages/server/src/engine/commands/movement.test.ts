@@ -103,4 +103,13 @@ describe("movement", () => {
     expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("climbing improves"));
     expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("strength improves"));
   });
+
+  it("describes whoever is already in the room you arrive in", () => {
+    addPlayer(world, "alice", "clearing");
+    addPlayer(world, "bob", "cabin");
+
+    dispatchCommand("north", world, "alice", channel); // clearing -> cabin
+
+    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("bob looks:"));
+  });
 });
