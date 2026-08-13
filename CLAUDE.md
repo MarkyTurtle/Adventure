@@ -69,3 +69,18 @@ Reuse the seams already established rather than inventing new test infrastructur
 - Anything touching persistence — relies on the `DB_PATH=:memory:` isolation already wired up in `vitest.config.ts`; don't point tests at the real dev DB (see `session/auth.test.ts`).
 
 Run `npm test` before treating a change as complete, and keep it passing — a red suite blocks the change, not the test.
+
+## Security requirements
+
+These are non-negotiable properties of this codebase. Preserve them in every change, and treat a regression against any of them as a bug to fix immediately, not a style nit:
+
+- **Credentials never travel in a URL, query string, or GET request.** Login and password changes go over Socket.IO event payloads (`ws-client.ts` → `login`/`changePassword` emits), not HTTP. Any `<form>` that collects a password must have an explicit `method="post"` (defense-in-depth against a pre-JS/race-condition fallback submit — see `packages/client/index.html`) and must never gain an `action` pointing at a real GET endpoint. Don't add a REST login/password endpoint that takes credentials as query params.
+- **Passwords are always bcrypt-hashed at rest** (`session/auth.ts`, cost factor 10) — never store, log, or transmit them in plaintext beyond the single in-memory comparison. Never `console.log`/`console.error` a raw password, even in error paths (the existing admin-password startup warning intentionally logs the *default* seed password, not a user-supplied one — don't extend that pattern to real user credentials).
+- **SQL is always parameterized** (`persistence/db.ts` uses `?` placeholders throughout) — never build a query with string interpolation of user input.
+- **User-supplied text is rendered via `textContent`, never `innerHTML`/`insertAdjacentHTML`** (`ui/terminal.ts`, `ui/sidebar.ts`). Room descriptions, chat/say text, usernames, and item names are all attacker-influenceable in a multiplayer game — any new UI code that renders them must stay on the `textContent` seam to avoid stored XSS.
+- **The engine/transport split stays intact**: command handlers only talk through `OutputChannel`, never `io`/`socket` directly. This also keeps auth/session logic out of reach of arbitrary command input.
+- **Socket.IO CORS stays pinned to `CLIENT_ORIGIN`** (`index.ts`) — don't widen it to `*` or reflect the request origin.
+- **Admin gating (`requireAdmin` in `engine/commands/admin.ts`) must wrap every admin verb** — check this whenever adding a new admin command.
+- Known gap, not yet addressed: there's no rate-limiting/lockout on login attempts (`session/auth.ts`), so brute-forcing a weak password isn't currently throttled. Flag this if working nearby; don't silently let new auth-adjacent code assume it exists.
+
+When in doubt about whether something is a security-sensitive change, err toward asking the user or calling it out explicitly rather than proceeding silently.

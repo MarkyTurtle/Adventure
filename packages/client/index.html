@@ -8,7 +8,7 @@
   </head>
   <body>
     <div id="login-screen" class="screen">
-      <form id="login-form" class="auth-form">
+      <form id="login-form" class="auth-form" method="post">
         <h1>Adventure</h1>
         <p class="tagline">A cave. Some friends. Whatever you make of it.</p>
         <label>
@@ -28,7 +28,7 @@
         <p class="hint"><a href="#" id="show-change-password">Change password</a></p>
       </form>
 
-      <form id="change-password-form" class="auth-form hidden">
+      <form id="change-password-form" class="auth-form hidden" method="post">
         <h1>Change Password</h1>
         <label>
           Username
@@ -63,7 +63,7 @@
           <button id="logout-button" type="button">Logout</button>
           <button id="show-change-password-ingame" type="button">Change Password</button>
         </div>
-        <form id="change-password-ingame-form" class="hidden">
+        <form id="change-password-ingame-form" class="hidden" method="post">
           <label>
             Current password
             <input id="cp2-current-password" type="password" autocomplete="current-password" required minlength="4" />
