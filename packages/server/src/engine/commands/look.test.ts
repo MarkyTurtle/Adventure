@@ -42,9 +42,9 @@ describe("look", () => {
 
     dispatchCommand("look", world, "alice", channel);
 
-    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("bob looks:"));
-    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("carol looks:"));
-    expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("alice looks:"));
+    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("bob looks like"));
+    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("carol looks like"));
+    expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("alice looks like"));
   });
 
   it("says nothing about roommates when alone", () => {
@@ -59,6 +59,6 @@ describe("look", () => {
 
     dispatchCommand("look", world, "alice", channel);
 
-    expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("bob looks:"));
+    expect(channel.output).not.toHaveBeenCalledWith("alice", expect.stringContaining("bob looks like"));
   });
 });

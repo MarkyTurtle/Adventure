@@ -110,6 +110,6 @@ describe("movement", () => {
 
     dispatchCommand("north", world, "alice", channel); // clearing -> cabin
 
-    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("bob looks:"));
+    expect(channel.output).toHaveBeenCalledWith("alice", expect.stringContaining("bob looks like"));
   });
 });
